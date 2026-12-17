@@ -68,14 +68,17 @@ test('hold: reps in range -> same weight, aim +1 rep', () => {
   assert.equal(program.days[0].slots[0].groups[0].targetReps, 5); // did 4, next 5
 });
 
-test('increase: top of range on every set with RIR to spare -> +10 lb lower, +5 lb upper', () => {
+test('increase: top of range with RIR to spare -> at least +10 lb lower, +5 lb upper, at most 10%', () => {
   let p = simpleProgram();
+  // 6 reps at RIR 3 when the plan was 3 at RIR 3: far stronger than planned, so it goes up more.
   const r1 = applySession(p, lifts, logAll(planSession(p), (g) => g.repMax, (g) => g.rir));
-  assert.equal(r1.adjustments[0].outcome, 'increase');
-  assert.equal(r1.adjustments[0].newLoad - r1.adjustments[0].oldLoad, 10); // squat
+  const a1 = r1.adjustments[0];
+  assert.equal(a1.outcome, 'increase');
+  assert.ok(a1.newLoad - a1.oldLoad >= 10 && a1.newLoad <= a1.oldLoad * 1.1, `${a1.oldLoad} -> ${a1.newLoad}`); // squat
   p = r1.program;
   const r2 = applySession(p, lifts, logAll(planSession(p), (g) => g.repMax, (g) => g.rir));
-  assert.equal(r2.adjustments[0].newLoad - r2.adjustments[0].oldLoad, 5); // bench
+  const a2 = r2.adjustments[0];
+  assert.ok(a2.newLoad - a2.oldLoad >= 5 && a2.newLoad <= a2.oldLoad * 1.1, `${a2.oldLoad} -> ${a2.newLoad}`); // bench
   // reps reset to bottom of range after a load increase
   assert.equal(r2.program.days[1].slots[0].groups[0].targetReps, 3);
 });
@@ -109,8 +112,32 @@ test('decrease: below rep minimum -> at least 5 lb and about 5% lighter, reps re
   const { adjustments } = applySession(p, lifts, logAll(plan, (g) => g.repMin - 1, () => 0));
   const a = adjustments[0];
   assert.equal(a.outcome, 'decrease');
-  assert.ok(a.newLoad <= a.oldLoad - 5);
-  assert.equal(a.newLoad, Math.min(round5(a.oldLoad * 0.95), a.oldLoad - 5));
+  assert.ok(a.newLoad <= Math.min(round5(a.oldLoad * 0.95), a.oldLoad - 5));
+  assert.ok(a.newLoad >= a.oldLoad * 0.9 - 2.5, 'never more than about 10% down in one session');
+});
+
+test('blend: reps in range but sets far easier than planned nudge the weight up one step', () => {
+  const p = simpleProgram();
+  const plan = planSession(p);
+  const squat = plan[0]; // 3 reps at RIR 3 planned
+  const logged: LoggedGroup[] = [{
+    slotId: squat.slotId, groupIndex: 0,
+    sets: [6, 4, 4, 4].map((reps) => ({ load: squat.load, reps, rir: 4 })),
+  }];
+  const a = applySession(p, lifts, logged).adjustments[0];
+  assert.equal(a.outcome, 'hold');
+  assert.equal(a.newLoad, squat.load + 5);
+  assert.equal(a.newTargetReps, 5);
+});
+
+test('blend: sets close to the plan keep pure double progression', () => {
+  const p = simpleProgram();
+  const plan = planSession(p);
+  const squat = plan[0];
+  const logged: LoggedGroup[] = [{ slotId: squat.slotId, groupIndex: 0, sets: [4, 4, 4, 4].map((reps) => ({ load: squat.load, reps, rir: 3 })) }];
+  const a = applySession(p, lifts, logged).adjustments[0];
+  assert.equal(a.outcome, 'hold');
+  assert.equal(a.newLoad, squat.load);
 });
 
 test('decrease: sets much harder than target RIR', () => {

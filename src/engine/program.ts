@@ -1,10 +1,12 @@
 // Program engine: build a program from your maxes, plan each session, and adjust
 // future weights from what you logged (double progression + RIR autoregulation).
+import { bestEstimate, halfGap, settledLoad } from './autoregulate';
 import { weeklyTarget } from './builder';
 import { DEFAULT_BLOCK_WEEKS, DELOAD_RIR, GOALS } from './goals';
 import { MUSCLE_LABEL } from './muscles';
 import { EXTRA_REPS_WHEN_CAPPED, fitLoad, isBodyweight, liftLoading, maxFor, roundTo, stepFor } from './locations';
 import { clamp, estimate1RM, loadFor, rirForWeek, round5 } from './math';
+import type { Loading } from './library';
 import type {
   Adjustment, DayPlan, Goal, Lift, Location, LoggedGroup, Muscle, PlannedGroup, Program, Role, SetGroupState,
 } from './types';
@@ -108,7 +110,7 @@ export function planSession(program: Program, dayIndex = program.nextDayIndex): 
           sets: Math.ceil(spec.sets / 2),
           load: Math.min(g.load, round5(loadFor(e1, spec.repMin, DELOAD_RIR))),
           reps: spec.repMin, repMin: spec.repMin, repMax: spec.repMax,
-          rir: DELOAD_RIR, restSec: spec.restSec,
+          rir: DELOAD_RIR, restSec: spec.restSec, deload: true,
         });
       } else {
         out.push({
@@ -170,7 +172,8 @@ export function applySession(
       const bodyweight = loading === 'bodyweight';
       const step = stepFor(loading, location);
       const targetRir = rirForWeek(spec.rirStart, spec.rirEnd, program.week, program.blockWeeks);
-      const base = lg.sets[0].load;
+      // Weights can change set to set during the workout: judge from the weight you settled on.
+      const base = settledLoad(lg.sets);
       const avgRir = lg.sets.reduce((a, s) => a + s.rir, 0) / lg.sets.length;
       const minReps = Math.min(...lg.sets.map((s) => s.reps));
 
@@ -237,6 +240,12 @@ export function applySession(
           reason: `Reps were in range. Same weight next time, aiming for ${next} reps per set.`,
         };
       }
+      // The next time this slot comes round is next week's session; after the last week, a new block
+      // starts again at the easier first-week RIR.
+      const nextRir = program.week < program.blockWeeks
+        ? rirForWeek(spec.rirStart, spec.rirEnd, program.week + 1, program.blockWeeks)
+        : spec.rirStart;
+      if (!bodyweight && !adj.reason.includes('heaviest here')) blendWithToday(adj, lg, base, step, nextRir, loading, location);
       if (adj.outcome === 'decrease') underperformed.add(lift.id);
       g.load = adj.newLoad;
       g.targetReps = adj.newTargetReps;
@@ -264,6 +273,32 @@ export function applySession(
   calibrate(program, byId, measured, location);
   advance(program);
   return { program, adjustments };
+}
+
+/**
+ * "Blend both": double progression decides the direction and the rep target; today's best set
+ * nudges the weight halfway toward what it predicts for that target, within the direction's limits
+ * (an increase stays an increase, a hold moves at most one step).
+ */
+function blendWithToday(
+  adj: Adjustment, lg: LoggedGroup, base: number, step: number, rir: number, loading: Loading, location?: Location,
+): void {
+  const e1 = bestEstimate(lg.sets);
+  if (e1 <= 0 || base <= 0) return;
+  const predicted = fitLoad(loadFor(e1, adj.newTargetReps, rir), loading, location).load;
+  const planned = adj.newLoad;
+  let lo: number;
+  let hi: number;
+  if (adj.outcome === 'increase') { lo = base + step; hi = Math.max(planned, roundTo(base * (1 + MAX_INCREASE_FRACTION), step)); }
+  else if (adj.outcome === 'decrease') { lo = Math.min(planned, roundTo(base * 0.9, step)); hi = base - step; }
+  else { lo = base - step; hi = base + step; }
+  const blended = fitLoad(clamp(planned + halfGap(planned, predicted, loading, location), lo, hi), loading, location).load;
+  if (blended === planned) return;
+  adj.newLoad = blended;
+  const how = blended > planned ? 'went better' : 'were harder';
+  adj.reason = adj.outcome === 'hold'
+    ? `Reps were in range, and today’s sets ${how} than planned, so next time is ${blended} lb, aiming for ${adj.newTargetReps} reps per set.`
+    : `${adj.reason} Today’s sets ${how} than planned, so it’s ${blended} lb rather than ${planned} lb.`;
 }
 
 /**

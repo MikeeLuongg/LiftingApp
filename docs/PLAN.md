@@ -14,10 +14,26 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 ## Rules
 - **Starting weight:** 1RM / (1 + (reps + RIR) / 30), rounded to 5 lb, starting at the bottom of the rep range. Week 1 uses one extra rep in reserve in case your maxes are out of date.
 - **Block structure:** 5 training weeks, with the target RIR stepping toward failure, then a deload week (half the sets, RIR 4). Weights carry over into the next block.
+- **During a workout (autoregulation):** the first set of each exercise is pre-filled with a suggested weight. You can change it, then try to hit the target reps and RIR. After every set you log, the app estimates today's strength from that set and adjusts the sets still to come:
+  - **Within about a rep of the target:** the weight stays. RIR estimates are usually off by about a rep (Halperin 2022).
+  - **Easier than planned:** the next sets go up toward the weight that would hit the target reps and RIR.
+  - **Harder than planned:** they go down the same way.
+  - **Normal fatigue is expected:** at the same weight, later sets have about one rep less in the tank. With 2 minutes of rest, trained lifters kept their reps for two sets, then lost 8-29% over sets 3-5 (Ratamess 2007). A later set only lowers the weight if it's harder than that. Fatigue never counts the other way: tapping Done on a later set with the planned reps doesn't raise the weight.
+  - **Limits:** one set moves the weight at most 10%, in the location's plate or dumbbell steps. If the next dumbbell is more than 10% heavier, the weight stays and you get more reps.
+  - **Weights you set yourself are never changed.** Deload weeks only ever get lighter, and bodyweight exercises aren't changed.
+  - **Later groups follow too:** back-off sets get their weight from how the top set went.
+  - Choosing loads from RPE/RIR has done as well as or slightly better than fixed percentages of a max (Helms 2018; Hickmott 2022).
 - **After each session (double progression):**
   - If any set fell below the rep minimum, or sets were 2 or more reps harder than the RIR target, the weight drops about 5% (at least 5 lb) and reps reset.
   - If average reps reached within 1 of the top of the range and the sets weren't harder than the RIR target, the weight goes up 5 lb (upper body) or 10 lb (lower body), capped at 10% of the load, and reps reset.
   - Otherwise the weight stays the same and the target is +1 rep over your lowest set.
+  - Weights may have changed during the workout, so these rules start from the weight you used for most sets.
+  - **Blended with today:** your best set today predicts the weight for next session's rep target at next session's RIR. The weight moves halfway toward that prediction, in whole plate steps, and only when the gap is at least two steps:
+    - An increase stays an increase, up to 10%.
+    - A decrease stays a decrease, down to 10%.
+    - A hold moves at most one step.
+
+    The prediction uses the best set without the fatigue correction, so logging the same RIR on every set can't inflate it.
 - **Estimated max:** load x (1 + (reps + RIR) / 30), with reps + RIR capped at 15. Each session moves the estimate at most 5%, then smooths it 50%. It only goes down after a session that went worse than planned. A set that went as planned only shows you're at least that strong.
 - **Fatigue:** two sessions in a row where at least half the set groups dropped trigger a suggested deload. You can accept or dismiss it.
 - **Volume check:** direct sets count 1 and indirect sets count 0.5. For the growth goals, the app flags any muscle outside 10-20 sets a week.
@@ -63,6 +79,8 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - Schoenfeld et al. 2016, rest intervals: https://pubmed.ncbi.nlm.nih.gov/26605807/
 - Singer et al. 2024, rest intervals: https://pubmed.ncbi.nlm.nih.gov/39205815/
 - Hickmott et al. 2022, autoregulation: https://pubmed.ncbi.nlm.nih.gov/35038063/
+- Helms et al. 2018, RPE vs. percentage loading: https://pubmed.ncbi.nlm.nih.gov/29628895/
+- Ratamess et al. 2007, rest intervals and reps across sets: https://pubmed.ncbi.nlm.nih.gov/17237951/
 - Bell et al. 2023, deloading consensus: https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/
 - Bickel, Cross & Bamman 2011, maintenance dose: https://pubmed.ncbi.nlm.nih.gov/21131862/
 - Spiering et al. 2021, minimal dose to maintain performance: https://pubmed.ncbi.nlm.nih.gov/33629972

@@ -70,9 +70,14 @@ export function personalRecords(sessions: SessionRecord[], bodyweightIds: Readon
   return [...out.values()].filter((r) => r.sessions > 0).sort((a, b) => a.liftName.localeCompare(b.liftName));
 }
 
+/** Which way the weight moved for next time (a hold can still nudge the weight from today's sets). */
+export function weightDirection(a: { oldLoad: number; newLoad: number }): Outcome {
+  return a.newLoad > a.oldLoad ? 'increase' : a.newLoad < a.oldLoad ? 'decrease' : 'hold';
+}
+
 export function outcomeCounts(s: SessionRecord): Record<Outcome, number> {
   const c: Record<Outcome, number> = { increase: 0, hold: 0, decrease: 0 };
-  for (const a of s.adjustments) c[a.outcome] += 1;
+  for (const a of s.adjustments) c[weightDirection(a)] += 1;
   return c;
 }
 

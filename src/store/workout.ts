@@ -1,6 +1,7 @@
 // A workout in progress, and turning a finished workout into a saved session.
 // Pure functions only, so they can be unit-tested in Node.
-import { adaptPlan, isBodyweight, planForSwap } from '../engine/locations';
+import { laterGroupLoad, nextSetLoad } from '../engine/autoregulate';
+import { adaptPlan, isBodyweight, liftLoading, planForSwap } from '../engine/locations';
 import { estimate1RM, round5 } from '../engine/math';
 import { applySession, planSession } from '../engine/program';
 import type { Adjustment, Goal, Lift, Location, LoggedGroup, LoggedSet, PlannedGroup, Program } from '../engine/types';
@@ -10,11 +11,15 @@ export interface WorkoutSet {
   reps: number;
   rir: number;
   done: boolean;
+  /** You typed or stepped this set's weight yourself, so the app won't change it. */
+  edited?: boolean;
 }
 
 export interface WorkoutGroup {
   plan: PlannedGroup;
   sets: WorkoutSet[];
+  /** Why the app changed this group's weights during the workout. */
+  note?: string;
 }
 
 export interface RestState {
@@ -111,11 +116,54 @@ export function updateSet(w: ActiveWorkout, groupIndex: number, setIndex: number
       return {
         ...g,
         sets: g.sets.map((s, si) => {
-          if (si === setIndex) return { ...s, ...patch };
+          if (si === setIndex) return { ...s, ...patch, ...(patch.load !== undefined && !s.done ? { edited: true } : {}) };
           if (si > setIndex && !s.done && patch.load !== undefined) return { ...s, load: patch.load };
           return s;
         }),
       };
+    }),
+  };
+}
+
+/**
+ * Mark a set done, then adjust the weights still to come from how it went (see engine/autoregulate):
+ * the rest of this group, and the first weights of later groups of the same exercise (back-off sets).
+ * Weights you set yourself are never changed.
+ */
+export function completeSet(w: ActiveWorkout, groupIndex: number, setIndex: number, lifts: Lift[], location?: Location): ActiveWorkout {
+  const marked = updateSet(w, groupIndex, setIndex, { done: true });
+  const g = marked.groups[groupIndex];
+  const set = g?.sets[setIndex];
+  if (!g || !set) return marked;
+  const loading = liftLoading(lifts.find((l) => l.id === g.plan.liftId));
+  const adj = nextSetLoad(g.plan, set, setIndex, loading, location);
+  return {
+    ...marked,
+    groups: marked.groups.map((x, i) => {
+      if (i === groupIndex) {
+        if (!adj) return x;
+        const targets = x.sets.filter((s, k) => k > setIndex && !s.done && !s.edited);
+        if (targets.length === 0) return x;
+        const n = Math.abs(adj.offBy);
+        const why = adj.offBy > 0
+          ? `Set ${setIndex + 1} was about ${n} rep${n === 1 ? '' : 's'} easier than planned`
+          : `Set ${setIndex + 1} was about ${n} rep${n === 1 ? '' : 's'} harder than ${setIndex > 0 ? 'normal fatigue explains' : 'planned'}`;
+        return {
+          ...x,
+          note: `${why}, so the next set${targets.length === 1 ? ' is' : 's are'} ${adj.load} lb.`,
+          sets: x.sets.map((s, k) => (k > setIndex && !s.done && !s.edited ? { ...s, load: adj.load } : s)),
+        };
+      }
+      if (i > groupIndex && x.plan.slotId === g.plan.slotId && x.sets.every((s) => !s.done)) {
+        const load = laterGroupLoad(x.plan, x.sets[0]?.load ?? 0, set, setIndex, loading, location);
+        if (load === null) return x;
+        return {
+          ...x,
+          note: `Weight set from how your ${g.plan.label.toLowerCase()} went today: ${load} lb.`,
+          sets: x.sets.map((s) => (s.edited ? s : { ...s, load })),
+        };
+      }
+      return x;
     }),
   };
 }

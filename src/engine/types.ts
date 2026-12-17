@@ -127,6 +127,8 @@ export interface PlannedGroup {
   repMax: number;
   rir: number;
   restSec: number;
+  /** Part of a deload week: weights are only ever lowered during the workout. */
+  deload?: boolean;
   /** Load 0 on a weighted lift: pick a weight in the first set (calibration). */
   calibrate?: boolean;
   /** Something about today's plan worth explaining, e.g. a lighter weight at this location. */

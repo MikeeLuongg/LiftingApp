@@ -52,13 +52,13 @@ test('finishing applies adjustments, saves the session and advances the program'
   assert.equal(r.session.groups[1].sets.length, 2); // unfinished sets skipped
   assert.equal(r.session.adjustments[0].outcome, 'increase');
   assert.equal(r.session.adjustments[0].liftName, 'Back Squat');
-  assert.equal(r.session.adjustments[0].newLoad, 265);
+  assert.equal(r.session.adjustments[0].newLoad, 270); // 6 reps at RIR 3 vs 3 planned: +10, nudged +5
   assert.equal(r.session.adjustments[1].outcome, 'hold');
   s = reducer(s, { type: 'finishWorkout', ...r });
   assert.equal(s.activeWorkout, null);
   assert.equal(s.sessions.length, 1);
   assert.equal(s.programs[0].nextDayIndex, 1);
-  assert.equal(s.programs[0].days[0].slots[0].groups[0].load, 265);
+  assert.equal(s.programs[0].days[0].slots[0].groups[0].load, 270);
 });
 
 test('finishing with nothing logged is refused', () => {

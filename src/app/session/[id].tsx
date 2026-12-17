@@ -2,6 +2,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import type { Outcome } from '../../engine/types';
+import { weightDirection } from '../../store/stats';
 import { useStore } from '../../store/StoreProvider';
 import { Body, Button, Card, confirm, EmptyState, Heading, Notice, Row, Screen, Title } from '../../ui/components';
 import { formatLoad, formatSets } from '../../ui/labels';
@@ -54,10 +55,10 @@ export default function SessionSummary() {
             <Body>Did: {formatSets(g.sets, liftOf(g.liftId))}</Body>
             {adj ? (
               <View style={{ gap: 4, marginTop: space.xs }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: outcomeColor(adj.outcome) }}>
+                <Text style={{ fontSize: 15, fontWeight: '700', color: outcomeColor(weightDirection(adj)) }}>
                   {g.planned.swappedFrom
                     ? '● Swapped in today'
-                    : `${OUTCOME[adj.outcome].icon} ${OUTCOME[adj.outcome].text}: next time ${formatLoad(adj.newLoad, liftOf(g.liftId))} × ${adj.newTargetReps}`}
+                    : `${OUTCOME[weightDirection(adj)].icon} ${OUTCOME[weightDirection(adj)].text}: next time ${formatLoad(adj.newLoad, liftOf(g.liftId))} × ${adj.newTargetReps}`}
                 </Text>
                 <Body muted>Why: {adj.reason}</Body>
               </View>

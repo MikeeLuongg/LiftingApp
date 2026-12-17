@@ -24,11 +24,12 @@ const useKeepScreenOn = Platform.OS === 'web' ? () => {} : useKeepAwake;
 export function guidance(p: PlannedGroup): string {
   const reps = p.reps < p.repMax ? `${p.reps} reps (up to ${p.repMax} if it moves well)` : `${p.reps} reps`;
   if (p.calibrate) {
-    return `Pick a weight you can lift for ${p.reps} reps with about ${p.rir} left in the tank. Your first set sets your max for this lift.`;
+    return `Pick a weight you can lift for ${p.reps} reps with about ${p.rir} left in the tank. Your first set sets your max for this lift and the weight for the rest.`;
   }
   if (p.label.includes('deload')) return `Easy week: ${p.reps} reps, stopping about 4 reps short of failure.`;
-  if (p.rir === 0) return `Aim for ${reps}, going to the last rep you can do with good form.`;
-  return `Aim for ${reps}, stopping with about ${p.rir} rep${p.rir === 1 ? '' : 's'} left in the tank.`;
+  const after = ' Log the reps and RIR you really got: the next sets adjust to them.';
+  if (p.rir === 0) return `Aim for ${reps}, going to the last rep you can do with good form.${after}`;
+  return `Aim for ${reps}, stopping with about ${p.rir} rep${p.rir === 1 ? '' : 's'} left in the tank.${after}`;
 }
 
 function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
@@ -153,7 +154,7 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
       return notify('What weight did you use?', 'Enter the weight for this set first, so the app can work out your max.');
     }
     tap();
-    dispatch({ type: 'updateSet', groupIndex: gi, setIndex: si, patch: { done: true } });
+    dispatch({ type: 'completeSet', groupIndex: gi, setIndex: si });
     if (done + 1 < total) rest.start(workout.groups[gi].plan.restSec);
     else rest.skip();
   }
@@ -198,6 +199,7 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
               </Text>
               <Body muted>{guidance(g.plan)}</Body>
               {g.plan.note ? <Text style={{ fontSize: 13, color: c.warning }}>{g.plan.note}</Text> : null}
+              {g.note ? <Text accessibilityLiveRegion="polite" style={{ fontSize: 13, fontWeight: '600', color: c.primary }}>↻ {g.note}</Text> : null}
               {g.sets.map((s, si) => (
                 <SetRow
                   key={si}

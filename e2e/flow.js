@@ -75,13 +75,16 @@ const out = process.argv[2];
 
   // ---- Phase 3: log a workout ----
   await step('start workout', async () => { await btn('Start workout').click(); await page.getByText('0 of 8 sets done').waitFor(); });
-  for (const i of [1, 2]) {
-    await step(`squat set ${i}: 6 reps @ RIR 3, done`, async () => {
-      for (let k = 0; k < 3; k++) await page.getByRole('button', { name: `Increase Set ${i} reps` }).first().click();
-      await page.getByRole('button', { name: `Mark set ${i} done` }).first().click();
-      await page.getByText(`Set ${i} · 255 lb × 6 · RIR 3`).waitFor();
-    });
-  }
+  await step('squat set 1: 6 reps @ RIR 3 is easier than planned, so sets 2-4 go up', async () => {
+    for (let k = 0; k < 3; k++) await page.getByRole('button', { name: 'Increase Set 1 reps' }).first().click();
+    await page.getByRole('button', { name: 'Mark set 1 done' }).first().click();
+    await page.getByText('Set 1 · 255 lb × 6 · RIR 3').waitFor();
+    await page.getByText('Set 1 was about 3 reps easier than planned, so the next sets are 275 lb.', { exact: false }).waitFor();
+  });
+  await step('squat set 2: on target at the new weight, weight stays', async () => {
+    await page.getByRole('button', { name: 'Mark set 2 done' }).first().click();
+    await page.getByText('Set 2 · 275 lb × 3 · RIR 3').waitFor();
+  });
   await page.screenshot({ path: `${out}/5-workout.png` });
   await step('rest timer running at ~3:00', async () => {
     const t = await page.getByText(/^[23]:\d\d$/).first().innerText();
@@ -95,9 +98,9 @@ const out = process.argv[2];
     await page.getByRole('button', { name: 'Skip rest' }).click();
   });
   for (const i of [3, 4]) {
-    await step(`squat set ${i}: 5 reps, done`, async () => {
-      for (let k = 0; k < 2; k++) await page.getByRole('button', { name: `Increase Set ${i} reps` }).first().click();
+    await step(`squat set ${i}: planned reps, weight stays (no fatigue credit)`, async () => {
       await page.getByRole('button', { name: `Mark set ${i} done` }).first().click();
+      await page.getByText(`Set ${i} · 275 lb × 3 · RIR 3`).waitFor();
     });
   }
   await step('bench: log 2 of 4 sets, then finish (2 skipped)', async () => {
@@ -116,14 +119,14 @@ const out = process.argv[2];
   // ---- Phase 4/5: history, progress, backup ----
   await step('history lists the workout', async () => {
     await page.goto('http://localhost:8081/history');
-    await page.getByText('▲ 1 up', { exact: false }).waitFor();
+    await page.getByText('● 2 same', { exact: false }).waitFor();
     await page.getByText('Day 1', { exact: false }).first().click();
-    await page.getByText('Weight up: next time 265 lb × 3', { exact: false }).waitFor();
+    await page.getByText('Same weight, more reps: next time 275 lb × 4', { exact: false }).waitFor();
   });
   await step('progress shows the chart and records', async () => {
     await page.goto('http://localhost:8081/progress');
     await page.getByLabel(/Estimated max for Back Squat/).waitFor();
-    await page.getByText('Heaviest set: 255 lb × 6', { exact: false }).waitFor();
+    await page.getByText('Heaviest set: 275 lb × 3', { exact: false }).waitFor();
   });
   await step('backup rejects text that is not a backup', async () => {
     await page.goto('http://localhost:8081/backup');

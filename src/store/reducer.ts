@@ -3,7 +3,7 @@ import { findLibraryByName, LIBRARY_BY_ID } from '../engine/library';
 import { DEFAULT_LIMITS } from '../engine/locations';
 import { dismissDeload, resyncWithMaxes, skipDay, startDeloadNow } from '../engine/program';
 import type { Lift, Location, Muscle, Program } from '../engine/types';
-import { updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
+import { completeSet, updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
 
 export const DATA_VERSION = 3;
 
@@ -34,6 +34,7 @@ export type Action =
   | { type: 'resyncProgram'; programId: string }
   | { type: 'startWorkout'; workout: ActiveWorkout }
   | { type: 'updateSet'; groupIndex: number; setIndex: number; patch: Partial<WorkoutSet> }
+  | { type: 'completeSet'; groupIndex: number; setIndex: number }
   | { type: 'setRest'; endsAt: number; durationSec: number }
   | { type: 'clearRest' }
   | { type: 'discardWorkout' }
@@ -124,6 +125,14 @@ export function reducer(state: AppData, action: Action): AppData {
     case 'updateSet':
       if (!state.activeWorkout) return state;
       return { ...state, activeWorkout: updateSet(state.activeWorkout, action.groupIndex, action.setIndex, action.patch) };
+
+    case 'completeSet':
+      if (!state.activeWorkout) return state;
+      return {
+        ...state,
+        activeWorkout: completeSet(state.activeWorkout, action.groupIndex, action.setIndex, state.lifts,
+          locationById(state, state.activeWorkout.locationId)),
+      };
 
     case 'setRest':
       if (!state.activeWorkout) return state;

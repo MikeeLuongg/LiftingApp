@@ -4,6 +4,7 @@ A personal iPhone workout app (Expo / React Native, TypeScript) that builds a pr
 
 - **Goals, chosen per program:** Strength, Muscle growth, or Strength + size
 - **Progression:** double progression with reps-in-reserve (RIR) targets, planned deloads, and fatigue detection
+- **Adjusts as you lift:** after each set, the next sets' weight adjusts to how it went (allowing for normal fatigue), and next session blends the plan with today's sets
 - **Exercise library and locations:** 82 exercises, filtered by each location's equipment. Weights fit its plates and dumbbells, and you get swap suggestions when you train somewhere else.
 - **Auto-build:** pick your main lifts, up to 3 priority muscles and a session length. The app builds the split, gives priorities extra volume, keeps the rest at maintenance, and lets you edit everything.
 - **Bodyweight exercises and unknown maxes:** bodyweight exercises progress by reps, then added weight. If you don't know a max, the first workout calibrates it.

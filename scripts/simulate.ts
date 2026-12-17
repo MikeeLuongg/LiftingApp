@@ -23,7 +23,7 @@ function simulateSet(true1RM: number, load: number, setIndex: number, repMax: nu
   return { reps, rir, load };
 }
 
-let md = '# 8-week simulation\n\nYour maxes: squat 315 lb, bench 255 lb, deadlift 315 lb. The simulated lifter gets 0.4% stronger per week.\n' +
+let md = '# 8-week simulation\n\nYour maxes: squat 315 lb, bench 255 lb, deadlift 315 lb. The simulated lifter gets 0.4% stronger per week. It logs the planned weight for every set, so the mid-workout adjustments are not shown here; this checks the between-session rules.\n' +
   'Each row is one main lift for that week: weight × target reps @ target RIR, then what the lifter did and what the app changed.\n';
 
 for (const goal of Object.keys(GOALS) as Goal[]) {
