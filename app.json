@@ -1,13 +1,14 @@
 {
   "expo": {
-    "name": "liftlog",
-    "slug": "liftlog",
+    "name": "LiftLog",
+    "slug": "liftingapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.mikeeluongg.liftingapp"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,6 +21,10 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "scheme": "liftingapp",
+    "plugins": [
+      "expo-router"
+    ]
   }
 }

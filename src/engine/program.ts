@@ -227,6 +227,28 @@ function startNewBlock(program: Program): void {
   program.badSessionStreak = 0;
 }
 
+/**
+ * After you update a max on the Maxes screen: reset the estimated max for each lift in the
+ * program and recompute its weights for the current rep targets and this week's RIR
+ * (plus one extra rep in reserve, as in week 1).
+ */
+export function resyncWithMaxes(input: Program, lifts: Lift[]): Program {
+  const program: Program = structuredClone(input);
+  const byId = liftMap(lifts);
+  for (const day of program.days) {
+    for (const slot of day.slots) {
+      const lift = byId.get(slot.liftId);
+      if (!lift) continue;
+      program.e1rm[lift.id] = lift.oneRM;
+      for (const g of slot.groups) {
+        const rir = rirForWeek(g.spec.rirStart, g.spec.rirEnd, program.week, program.blockWeeks);
+        g.load = round5(loadFor(lift.oneRM, g.targetReps, rir + 1));
+      }
+    }
+  }
+  return program;
+}
+
 /** Accept a suggested deload: the current week restarts as a deload week. */
 export function startDeloadNow(input: Program): Program {
   const program: Program = structuredClone(input);

@@ -10,7 +10,7 @@ The training rules and the research behind them are in [`docs/PLAN.md`](docs/PLA
 
 ## Status
 - [x] Phase 1: program engine and tests
-- [ ] Phase 2: storage, Maxes screen, Program wizard
+- [x] Phase 2: storage, Maxes screen, Program wizard
 - [ ] Phase 3: Today screen, logging, rest timer
 - [ ] Phase 4: History and Progress charts
 - [ ] Phase 5: polish, backup, running on iPhone
@@ -21,4 +21,8 @@ npm install
 npm test          # engine unit tests
 npm run simulate  # regenerate docs/simulation.md
 npm run typecheck
+npx expo start    # run on your iPhone with Expo Go
 ```
+
+`e2e/` holds a browser click-through (add lifts, build a program, check Today). It needs Playwright:
+`npx expo export --platform web --output-dir /tmp/web && node e2e/serve.js /tmp/web & node e2e/flow.js /tmp`

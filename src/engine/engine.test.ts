@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { estimate1RM, loadFor, rirForWeek, round5 } from './math';
 import {
-  applySession, checkProgram, createProgram, planSession, startDeloadNow, weeklySetsPerMuscle,
+  applySession, checkProgram, createProgram, planSession, resyncWithMaxes, startDeloadNow,
+  weeklySetsPerMuscle,
 } from './program';
 import type { Lift, LoggedGroup, PlannedGroup, Program } from './types';
 
@@ -183,8 +184,38 @@ test('checks flag low volume (growth goals) and low frequency (strength goal)', 
   assert.ok(str.some((w) => w.kind === 'low-frequency'));
 });
 
+test('resyncWithMaxes recomputes loads and estimated max from updated maxes', () => {
+  const p = simpleProgram('strength');
+  const updated = lifts.map((l) => (l.id === 'squat' ? { ...l, oneRM: 335 } : l));
+  const r = resyncWithMaxes(p, updated);
+  assert.equal(r.e1rm.squat, 335);
+  assert.equal(r.days[0].slots[0].groups[0].load, round5(loadFor(335, 3, 3 + 1)));
+  assert.equal(p.e1rm.squat, 315); // input untouched
+});
+
 test('powerbuilding main lift has a top set and back-off sets', () => {
   const plan = planSession(simpleProgram('powerbuilding'), 0).filter((g) => g.liftId === 'squat');
   assert.deepEqual(plan.map((g) => [g.label, g.sets]), [['Top set', 1], ['Back-off', 3]]);
   assert.ok(plan[0].load > plan[1].load);
+});
+
+test('lift input validation catches typos and unusable input', async () => {
+  const { validateLift, validateRepSet, isSuspiciousChange } = await import('./validate');
+  assert.equal(validateLift('Squat', 315, 1), null);
+  assert.match(validateLift('', 315, 1)!, /name/);
+  assert.match(validateLift('Squat', 3150, 1)!, /typo/);
+  assert.match(validateLift('Squat', 315, 0)!, /muscle/);
+  assert.equal(validateRepSet(275, 5), null);
+  assert.match(validateRepSet(275, 20)!, /15 reps/);
+  assert.equal(isSuspiciousChange(315, 330), false);
+  assert.equal(isSuspiciousChange(315, 3150), true);
+});
+
+test('big compounds default to main lift; RDL and curls default to accessory', async () => {
+  const { suggestedRole } = await import('./presets');
+  assert.equal(suggestedRole('Bench Press', false), 'main');
+  assert.equal(suggestedRole('Back Squat', false), 'main');
+  assert.equal(suggestedRole('Romanian Deadlift', false), 'accessory');
+  assert.equal(suggestedRole('Biceps Curl', false), 'accessory');
+  assert.equal(suggestedRole('Biceps Curl', true), 'main');
 });
