@@ -8,8 +8,8 @@ import type { Goal, Lift, LoggedGroup } from '../src/engine/types';
 
 const lifts: Lift[] = [
   { id: 'squat', name: 'Back Squat', oneRM: 315, region: 'lower', primary: ['quads', 'glutes'], secondary: ['hamstrings'] },
-  { id: 'bench', name: 'Bench Press', oneRM: 255, region: 'upper', primary: ['chest'], secondary: ['triceps', 'shoulders'] },
-  { id: 'deadlift', name: 'Deadlift', oneRM: 315, region: 'lower', primary: ['hamstrings', 'glutes', 'back'], secondary: ['quads'] },
+  { id: 'bench', name: 'Bench Press', oneRM: 255, region: 'upper', primary: ['chest'], secondary: ['triceps', 'frontDelts'] },
+  { id: 'deadlift', name: 'Deadlift', oneRM: 315, region: 'lower', primary: ['hamstrings', 'glutes'], secondary: ['quads', 'upperBack'] },
 ];
 
 /** Simulated lifter: true max grows 0.4%/week; each extra set costs ~0.5 reps of fatigue. */

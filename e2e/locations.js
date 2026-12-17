@@ -61,6 +61,7 @@ const out = process.argv[2];
     await text('Where will you train?');
     await btn('Gym').click();
     await btn('Next').click();
+    await btn('I’ll pick the exercises myself').click();
     for (const name of ['Back Squat', 'Incline Dumbbell Press', 'Romanian Deadlift', 'Pull-Up']) {
       await btn('+ Add exercise').click();
       await fromLibrary(name);
@@ -115,6 +116,37 @@ const out = process.argv[2];
     await text('Plan');
     if (await page.getByText('Swap Back Squat?').count()) throw new Error('the gym has a squat rack: no swap expected');
     await text('Back Squat');
+  });
+  await step('auto-build around main lifts and priority muscles', async () => {
+    await page.goto('http://localhost:8081/program');
+    await btn('New program').click();
+    await page.getByText('Strength + size', { exact: true }).click();
+    await btn('Next').click();
+    await btn('Increase Session length').click(); // 90 min
+    await text('90 min');
+    await btn('Next').click();
+    await text('full body split for 3 days a week with what Gym has');
+    await btn('+ Back Squat').click();
+    await btn('+ Bench Press').click();
+    await btn('Side delts').click();
+    await btn('Upper back').click();
+    await text('Everything else drops to about 4 sets a week');
+    await btn('Build my program').click();
+    await text('Plan your days');
+    const names = await page.locator('input').evaluateAll((els) => els.map((e) => e.value));
+    if (!names.includes('Full body C')) throw new Error(`day names: ${names.join(', ')}`);
+    await text('About ');
+    await page.screenshot({ path: `${out}/l7-built-days.png`, fullPage: true });
+    await btn('Next').click();
+    await text('Side delts · priority');
+    await page.screenshot({ path: `${out}/l8-built-review.png`, fullPage: true });
+    await btn('Create program').click();
+    await text('Priorities: Side delts, Upper back');
+  });
+  await step('auto-built lifts were saved', async () => {
+    await page.goto('http://localhost:8081/maxes');
+    await text('Bench Press');
+    await text('Lateral Raise');
   });
   console.log('ERRORS:', errors.length ? errors.slice(0, 5).join('\n') : 'none');
   await browser.close();

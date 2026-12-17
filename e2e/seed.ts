@@ -7,8 +7,8 @@ import { completeWorkout, startWorkout } from '../src/store/workout';
 
 const lifts: Lift[] = [
   { id: 'squat', name: 'Back Squat', oneRM: 315, region: 'lower', primary: ['quads', 'glutes'], secondary: ['hamstrings'] },
-  { id: 'bench', name: 'Bench Press', oneRM: 255, region: 'upper', primary: ['chest'], secondary: ['triceps', 'shoulders'] },
-  { id: 'deadlift', name: 'Deadlift', oneRM: 315, region: 'lower', primary: ['hamstrings', 'glutes', 'back'], secondary: ['quads'] },
+  { id: 'bench', name: 'Bench Press', oneRM: 255, region: 'upper', primary: ['chest'], secondary: ['triceps', 'frontDelts'] },
+  { id: 'deadlift', name: 'Deadlift', oneRM: 315, region: 'lower', primary: ['hamstrings', 'glutes'], secondary: ['quads', 'upperBack'] },
 ];
 let s: AppData = EMPTY_DATA;
 for (const lift of lifts) s = reducer(s, { type: 'saveLift', lift });

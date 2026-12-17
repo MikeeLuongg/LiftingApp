@@ -9,7 +9,7 @@ import type { Lift, LoggedGroup, PlannedGroup, Program } from './types';
 
 const lifts: Lift[] = [
   { id: 'squat', name: 'Back Squat', oneRM: 315, region: 'lower', primary: ['quads', 'glutes'], secondary: ['hamstrings'] },
-  { id: 'bench', name: 'Bench Press', oneRM: 225, region: 'upper', primary: ['chest'], secondary: ['triceps', 'shoulders'] },
+  { id: 'bench', name: 'Bench Press', oneRM: 225, region: 'upper', primary: ['chest'], secondary: ['triceps', 'frontDelts'] },
   { id: 'curl', name: 'Biceps Curl', oneRM: 80, region: 'upper', primary: ['biceps'], secondary: [] },
 ];
 

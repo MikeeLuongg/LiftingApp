@@ -1,6 +1,8 @@
 // Program engine: build a program from your maxes, plan each session, and adjust
 // future weights from what you logged (double progression + RIR autoregulation).
+import { weeklyTarget } from './builder';
 import { DEFAULT_BLOCK_WEEKS, DELOAD_RIR, GOALS } from './goals';
+import { MUSCLE_LABEL } from './muscles';
 import { EXTRA_REPS_WHEN_CAPPED, fitLoad, isBodyweight, liftLoading, maxFor, roundTo, stepFor } from './locations';
 import { clamp, estimate1RM, loadFor, rirForWeek, round5 } from './math';
 import type {
@@ -19,6 +21,8 @@ export interface NewProgramInput {
   days: { name: string; slots: { liftId: string; role: Role }[] }[];
   blockWeeks?: number;
   locationId?: string;
+  priorityMuscles?: Muscle[];
+  sessionMinutes?: number;
 }
 
 /**
@@ -84,6 +88,8 @@ export function createProgram(input: NewProgramInput, lifts: Lift[], location?: 
     badSessionStreak: 0,
     deloadSuggested: false,
     ...(input.locationId ? { locationId: input.locationId } : {}),
+    ...(input.priorityMuscles?.length ? { priorityMuscles: [...input.priorityMuscles] } : {}),
+    ...(input.sessionMinutes ? { sessionMinutes: input.sessionMinutes } : {}),
   };
 }
 
@@ -371,6 +377,9 @@ export function weeklySetsPerMuscle(program: Program, lifts: Lift[]): Partial<Re
   return totals;
 }
 
+/** Priority muscles above this many weekly sets get a warning. */
+const PRIORITY_MAX_SETS = 24;
+
 export interface ProgramWarning {
   kind: 'low-volume' | 'high-volume' | 'low-frequency';
   message: string;
@@ -382,12 +391,26 @@ export function checkProgram(program: Program, lifts: Lift[]): ProgramWarning[] 
   const warnings: ProgramWarning[] = [];
   const byId = liftMap(lifts);
 
-  if (preset.weeklySetBand) {
+  const priority = program.priorityMuscles ?? [];
+  const totals = weeklySetsPerMuscle(program, lifts);
+  if (priority.length > 0) {
+    // Priorities should get close to their target; everything else is meant to be at maintenance.
+    for (const m of priority) {
+      const sets = totals[m] ?? 0;
+      const goal = weeklyTarget(program.goal, m, priority);
+      if (sets < goal - 3) warnings.push({ kind: 'low-volume', message: `${MUSCLE_LABEL[m]} is a priority but gets ${sets} sets/week. Aim for about ${goal}.` });
+      if (sets > PRIORITY_MAX_SETS) warnings.push({ kind: 'high-volume', message: `${MUSCLE_LABEL[m]}: ${sets} sets/week. Past about ${PRIORITY_MAX_SETS}, extra sets add more fatigue than growth for most people.` });
+    }
+    for (const [m, sets] of Object.entries(totals) as [Muscle, number][]) {
+      if (!priority.includes(m) && sets > 20) {
+        warnings.push({ kind: 'high-volume', message: `${MUSCLE_LABEL[m]} isn’t a priority but gets ${sets} sets/week. Fewer would leave more recovery for your priorities.` });
+      }
+    }
+  } else if (preset.weeklySetBand) {
     const [lo, hi] = preset.weeklySetBand;
-    const totals = weeklySetsPerMuscle(program, lifts);
     for (const [muscle, sets] of Object.entries(totals) as [Muscle, number][]) {
-      if (sets < lo) warnings.push({ kind: 'low-volume', message: `${muscle}: ${sets} sets/week. ${lo}-${hi} is the usual target for growth.` });
-      if (sets > hi) warnings.push({ kind: 'high-volume', message: `${muscle}: ${sets} sets/week. Above ${hi}, extra sets give smaller returns and more fatigue.` });
+      if (sets < lo) warnings.push({ kind: 'low-volume', message: `${MUSCLE_LABEL[muscle]}: ${sets} sets/week. ${lo}-${hi} is the usual target for growth.` });
+      if (sets > hi) warnings.push({ kind: 'high-volume', message: `${MUSCLE_LABEL[muscle]}: ${sets} sets/week. Above ${hi}, extra sets give smaller returns and more fatigue.` });
     }
   }
 

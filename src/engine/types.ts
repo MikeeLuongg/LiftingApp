@@ -5,7 +5,7 @@ import type { Equipment, Loading, Pattern } from './library';
 export type Goal = 'strength' | 'hypertrophy' | 'powerbuilding';
 
 export type Muscle =
-  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps'
+  | 'chest' | 'lats' | 'upperBack' | 'frontDelts' | 'sideDelts' | 'rearDelts' | 'biceps' | 'triceps'
   | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs';
 
 export type Region = 'upper' | 'lower';
@@ -89,6 +89,10 @@ export interface Program {
   deloadSuggested: boolean;
   /** Where the program is planned for (filters the exercise library, rounds weights). */
   locationId?: string;
+  /** Muscles getting extra volume this block; the others get maintenance volume. */
+  priorityMuscles?: Muscle[];
+  /** The session length the program was built for, in minutes. */
+  sessionMinutes?: number;
 }
 
 /** Weight steps and limits at a location. All in lb. */

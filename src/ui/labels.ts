@@ -1,15 +1,8 @@
 import { EQUIPMENT_LABEL, type Equipment } from '../engine/library';
 import { isBodyweight, liftLoading } from '../engine/locations';
-import type { Lift, LoggedSet, Muscle } from '../engine/types';
+import type { Lift, LoggedSet } from '../engine/types';
 
-export const MUSCLES: Muscle[] = [
-  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs',
-];
-
-export const MUSCLE_LABEL: Record<Muscle, string> = {
-  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps',
-  quads: 'Quads', hamstrings: 'Hamstrings', glutes: 'Glutes', calves: 'Calves', abs: 'Abs',
-};
+export { ALL_MUSCLES as MUSCLES, MUSCLE_LABEL } from '../engine/muscles';
 
 export function formatRest(sec: number): string {
   const m = Math.floor(sec / 60);

@@ -1,11 +1,11 @@
 // App state and every change to it. Pure functions only, so it can be unit-tested in Node.
-import { findLibraryByName } from '../engine/library';
+import { findLibraryByName, LIBRARY_BY_ID } from '../engine/library';
 import { DEFAULT_LIMITS } from '../engine/locations';
 import { dismissDeload, resyncWithMaxes, skipDay, startDeloadNow } from '../engine/program';
-import type { Lift, Location, Program } from '../engine/types';
+import type { Lift, Location, Muscle, Program } from '../engine/types';
 import { updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
 
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
 
 export interface AppData {
   version: number;
@@ -173,7 +173,7 @@ export function parseStoredData(raw: string | null): AppData | null {
     if (!Array.isArray(d.lifts) || !Array.isArray(d.programs)) return null;
     return {
       version: DATA_VERSION,
-      lifts: d.lifts.map(migrateLift),
+      lifts: d.lifts.map(migrateLift).map(migrateMuscles),
       locations: Array.isArray(d.locations) ? d.locations.map(migrateLocation) : [],
       programs: d.programs,
       activeProgramId: typeof d.activeProgramId === 'string' ? d.activeProgramId : null,
@@ -191,6 +191,34 @@ function migrateLift(l: Lift): Lift {
   const e = findLibraryByName(l.name);
   if (!e) return l;
   return { ...l, libraryId: e.id, loading: e.loading, equipment: [...e.equipment], pattern: e.pattern };
+}
+
+/** Version 3 split "back" into lats and upper back, and "shoulders" into front, side and rear delts. */
+const OLD_GROUPS: Record<string, Muscle[]> = {
+  back: ['lats', 'upperBack'],
+  shoulders: ['frontDelts', 'sideDelts', 'rearDelts'],
+};
+/** For custom lifts, where we can't tell which part was meant. */
+const OLD_DEFAULT: Record<string, Muscle[]> = { back: ['lats', 'upperBack'], shoulders: ['frontDelts', 'sideDelts'] };
+
+function migrateMuscles(l: Lift): Lift {
+  const all = [...l.primary, ...l.secondary] as string[];
+  if (!all.some((m) => m in OLD_GROUPS)) return l;
+  const lib = l.libraryId ? LIBRARY_BY_ID.get(l.libraryId) : undefined;
+  const split = (list: string[], libList: Muscle[] | undefined): Muscle[] => {
+    const out: Muscle[] = [];
+    for (const m of list) {
+      const family = OLD_GROUPS[m];
+      if (!family) out.push(m as Muscle);
+      else if (!lib) out.push(...OLD_DEFAULT[m]);
+    }
+    // Library lifts: take the new groups from the library entry, in the same role.
+    if (lib && libList) out.push(...libList.filter((x) => Object.values(OLD_GROUPS).some((f) => f.includes(x))));
+    return [...new Set(out)];
+  };
+  const primary = split(l.primary as string[], lib?.primary);
+  const secondary = split(l.secondary as string[], lib?.secondary).filter((m) => !primary.includes(m));
+  return { ...l, primary: primary.length > 0 ? primary : secondary.splice(0, 1), secondary };
 }
 
 function migrateLocation(l: Location): Location {

@@ -28,6 +28,9 @@ export default function ProgramDetail() {
         <Heading>{GOALS[program.goal].title}</Heading>
         <Body muted>{weekLabel(program)} · {program.days.length} days/week</Body>
         <Body muted>Next session: {program.days[program.nextDayIndex]?.name}</Body>
+        {program.priorityMuscles?.length ? (
+          <Body muted>Priorities: {program.priorityMuscles.map((m) => MUSCLE_LABEL[m]).join(', ')}. Other muscles at maintenance volume.</Body>
+        ) : null}
       </Card>
 
       {warnings.map((w, i) => <Notice key={i}>{w.message}</Notice>)}
@@ -43,7 +46,7 @@ export default function ProgramDetail() {
         <Heading>Weekly sets per muscle</Heading>
         {volume.sort((a, b) => b[1] - a[1]).map(([m, n]) => (
           <Row key={m} style={{ justifyContent: 'space-between' }}>
-            <Body>{MUSCLE_LABEL[m]}</Body>
+            <Body>{MUSCLE_LABEL[m]}{program.priorityMuscles?.includes(m) ? ' · priority' : ''}</Body>
             <Body muted>{n} sets</Body>
           </Row>
         ))}

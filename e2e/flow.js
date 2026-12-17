@@ -52,6 +52,10 @@ const out = process.argv[2];
     await page.getByRole('button', { name: 'Decrease Training days per week' }).click();
     await btn('Next').click();
   });
+  await step('focus: pick exercises myself', async () => {
+    await page.getByText('Build it around…').waitFor();
+    await btn('I’ll pick the exercises myself').click();
+  });
   await step('days: add lifts', async () => {
     await page.getByText('Plan your days').waitFor();
     const add = async (day, lift) => { await btn('+ Add exercise').nth(day).click(); await btn(`Add ${lift}`).click(); };

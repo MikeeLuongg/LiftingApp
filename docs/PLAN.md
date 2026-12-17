@@ -34,6 +34,24 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - **Unknown max:** leave it blank and the first workout calibrates it. You pick a weight for the target reps at the target RIR, that set gives the estimated max, and every other set group of that lift gets a weight from it.
 - **Bodyweight exercises:** the weight is added weight (0 = bodyweight only). They progress by reps first. At the top of the range with reps to spare, the app adds the smallest step (for example 5 lb on a dip belt or a held dumbbell), then progresses that the normal way. They have no estimated max, because the app doesn't know your bodyweight.
 
+## Building around main lifts and priority muscles
+- **Muscle groups:** 13 groups: chest, lats, upper back, front, side and rear delts, biceps, triceps, quads, hamstrings, glutes, calves and abs. Saves from before the split are migrated: library lifts take their new tags from the library, and custom lifts map "back" to lats + upper back and "shoulders" to front + side delts.
+- **Split by days per week:** 1-3 days full body; 4 upper/lower; 5 upper/lower/push/pull/legs; 6 push/pull/legs twice.
+- **Main lifts:** you choose them. They're trained first in their sessions with the goal's main-lift sets. Strength gains are biggest for exercises done early in a session, while order doesn't change muscle growth (Nunes 2021). Strength and Strength + size train them twice a week when two days fit; Muscle growth trains them once.
+- **Weekly set targets** (direct sets count 1, helper sets 0.5):
+
+  | Goal | Priority | No priorities set | Not a priority |
+  |---|---|---|---|
+  | Muscle growth, Strength + size | 18 | 12 | 4 (maintenance) |
+  | Strength | 12 | 6 | 3 (maintenance) |
+
+  Maintenance is low on purpose. Size and strength were kept for months on one-third or one-ninth of the training volume in young adults (Bickel 2011), and on as little as one session a week and one set per exercise as long as the weights stayed heavy (Spiering 2021). That leaves recovery for the priorities.
+- **Up to 3 priority muscles**, so each gets enough sets and recovery.
+- **Per session:** at most 11 sets for one muscle. Gains per session flatten out around there (Remmert 2025, preprint). Priority muscles are spread over more days, and can go on any day (lateral raises after legs, for example).
+- **Picking accessories:** library exercises for the muscle furthest below target, priorities first, using only what the location has. It prefers your own lifts, exercises that also help other muscles still below target, and variety in exercises and movement patterns across the week.
+- **Session length:** each session must fit your limit. The estimate is about 4 s per rep, the goal's rest after every set, 6 min of warm-ups per main lift and 1.5 min of setup per accessory. If something doesn't fit, the app says which muscles came up short.
+- **The result is a draft:** you can change every day before creating the program. The Review screen checks priorities against their targets.
+
 ## Sources
 - Plotkin et al. 2022, load vs. rep progression: https://pubmed.ncbi.nlm.nih.gov/36199287/
 - Robinson et al. 2024, proximity to failure: https://sportrxiv.org/index.php/server/preprint/download/295/699/654
@@ -46,5 +64,9 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - Singer et al. 2024, rest intervals: https://pubmed.ncbi.nlm.nih.gov/39205815/
 - Hickmott et al. 2022, autoregulation: https://pubmed.ncbi.nlm.nih.gov/35038063/
 - Bell et al. 2023, deloading consensus: https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/
+- Bickel, Cross & Bamman 2011, maintenance dose: https://pubmed.ncbi.nlm.nih.gov/21131862/
+- Spiering et al. 2021, minimal dose to maintain performance: https://pubmed.ncbi.nlm.nih.gov/33629972
+- Nunes et al. 2021, exercise order: https://pubmed.ncbi.nlm.nih.gov/32077380/
+- Remmert et al. 2025 (preprint), per-session volume: https://sportrxiv.org/index.php/server/preprint/view/537
 
 The app is a training tool, not medical advice.
