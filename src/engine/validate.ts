@@ -3,9 +3,9 @@
 export const MAX_ONE_RM = 1500;
 
 /** Returns an error message, or null if the input is usable. */
-export function validateLift(name: string, oneRM: number, primaryCount: number): string | null {
+export function validateLift(name: string, oneRM: number, primaryCount: number, maxOptional = false): string | null {
   if (!name.trim()) return 'Give the lift a name.';
-  if (!Number.isFinite(oneRM) || oneRM <= 0) return 'Enter a max greater than 0 lb.';
+  if (!(maxOptional && oneRM === 0) && (!Number.isFinite(oneRM) || oneRM <= 0)) return 'Enter a max greater than 0 lb.';
   if (oneRM > MAX_ONE_RM) return `${oneRM} lb looks like a typo. Maxes above ${MAX_ONE_RM} lb aren't accepted.`;
   if (primaryCount === 0) return 'Pick at least one main muscle, so weekly volume can be counted.';
   return null;

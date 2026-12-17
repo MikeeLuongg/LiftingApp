@@ -3,10 +3,13 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { GOALS } from '../../engine/goals';
+import { hasEquipment, isBodyweight } from '../../engine/locations';
 import { suggestedRole } from '../../engine/presets';
 import { checkProgram, createProgram, makeId, weeklySetsPerMuscle } from '../../engine/program';
-import type { Goal, Muscle, Role } from '../../engine/types';
+import type { Goal, Lift, Muscle, Role } from '../../engine/types';
+import { locationById } from '../../store/reducer';
 import { useStore } from '../../store/StoreProvider';
+import { ExercisePicker } from '../../ui/ExercisePicker';
 import {
   Body, Button, Card, Chip, ChipRow, Field, Heading, Notice, notify, Row, Screen, Stepper, Title,
 } from '../../ui/components';
@@ -39,9 +42,11 @@ export default function NewProgram() {
   ]);
   const [pickerFor, setPickerFor] = useState<number | null>(null);
   const [makeActive, setMakeActive] = useState(true);
+  const [locationId, setLocationId] = useState<string | undefined>(data.locations[0]?.id);
+  const location = locationById(data, locationId);
 
-  const liftName = (id: string) => data.lifts.find((l) => l.id === id)?.name ?? '?';
-  const lifts = [...data.lifts].sort((a, b) => a.name.localeCompare(b.name));
+  const liftById = (id: string) => data.lifts.find((l) => l.id === id);
+  const liftName = (id: string) => liftById(id)?.name ?? '?';
 
   function chooseGoal(g: Goal) {
     setGoal(g);
@@ -61,9 +66,10 @@ export default function NewProgram() {
     setDays((prev) => prev.map((d, j) => (j === i ? f(d) : d)));
   }
 
-  function addSlot(dayIdx: number, liftId: string) {
+  function addSlot(dayIdx: number, lift: Lift, isNew: boolean) {
+    if (isNew) dispatch({ type: 'saveLift', lift });
     updateDay(dayIdx, (d) => ({
-      ...d, slots: [...d.slots, { key: makeId('draft'), liftId, role: suggestedRole(liftName(liftId), d.slots.length === 0) }],
+      ...d, slots: [...d.slots, { key: makeId('draft'), liftId: lift.id, role: suggestedRole(lift.name, d.slots.length === 0) }],
     }));
     setPickerFor(null);
   }
@@ -80,11 +86,12 @@ export default function NewProgram() {
 
   const preview = useMemo(() => {
     if (!goal || days.some((d) => d.slots.length === 0)) return null;
+    if (days.some((d) => d.slots.some((s) => !data.lifts.some((l) => l.id === s.liftId)))) return null;
     return createProgram({
-      name: name.trim() || GOALS[goal].title, goal, blockWeeks,
+      name: name.trim() || GOALS[goal].title, goal, blockWeeks, locationId: location?.id,
       days: days.map((d) => ({ name: d.name.trim() || 'Day', slots: d.slots.map(({ liftId, role }) => ({ liftId, role })) })),
-    }, data.lifts);
-  }, [goal, name, blockWeeks, days, data.lifts]);
+    }, data.lifts, location);
+  }, [goal, name, blockWeeks, days, data.lifts, location]);
 
   function next() {
     if (step === 0 && !goal) return notify('Pick a goal', 'Choose what this program should focus on.');
@@ -150,6 +157,19 @@ export default function NewProgram() {
             <Stepper label="Training days per week" value={days.length} min={1} max={6} onChange={setDayCount} />
           </Card>
           <Card>
+            <Heading>Where will you train?</Heading>
+            <Body muted>
+              The exercise library shows what this location has, and weights are rounded to its plates and dumbbells. You can train somewhere else on any day and swap exercises then.
+            </Body>
+            <ChipRow>
+              <Chip label="Anywhere" selected={!location} onPress={() => setLocationId(undefined)} />
+              {data.locations.map((l) => (
+                <Chip key={l.id} label={l.name} selected={location?.id === l.id} onPress={() => setLocationId(l.id)} />
+              ))}
+              <Chip label="+ New location" onPress={() => router.push({ pathname: '/location/[id]', params: { id: 'new' } })} />
+            </ChipRow>
+          </Card>
+          <Card>
             <Heading>Weeks before a deload</Heading>
             <Body muted>
               Each block builds effort week by week, then a lighter deload week (half the sets, about 4 reps short of failure) lets fatigue clear.
@@ -167,9 +187,6 @@ export default function NewProgram() {
         <>
           <Title>Plan your days</Title>
           <Body muted>Main lifts get the goal’s heavier main-lift sets. Accessories get the accessory sets.</Body>
-          {lifts.length === 0 ? (
-            <Notice>You haven’t added any lifts yet. Add them on the Maxes tab first.</Notice>
-          ) : null}
           {days.map((d, di) => (
             <Card key={di}>
               <Field label={`Day ${di + 1} name`} value={d.name} onChangeText={(t) => updateDay(di, (x) => ({ ...x, name: t }))} />
@@ -181,6 +198,7 @@ export default function NewProgram() {
                     <Chip label="↓" onPress={() => moveSlot(di, si, si + 1)} />
                     <Chip label="✕" onPress={() => updateDay(di, (x) => ({ ...x, slots: x.slots.filter((y) => y.key !== s.key) }))} />
                   </Row>
+                  {slotNote(liftById(s.liftId))}
                   <ChipRow>
                     {(['main', 'accessory'] as Role[]).map((r) => (
                       <Chip key={r} label={r === 'main' ? 'Main lift' : 'Accessory'} selected={s.role === r}
@@ -189,19 +207,16 @@ export default function NewProgram() {
                   </ChipRow>
                 </View>
               ))}
-              {pickerFor === di ? (
-                <View style={{ gap: space.sm }}>
-                  <Body muted>Pick a lift:</Body>
-                  <ChipRow>
-                    {lifts.map((l) => <Chip key={l.id} label={l.name} onPress={() => addSlot(di, l.id)} />)}
-                  </ChipRow>
-                  <Button label="Cancel" kind="secondary" onPress={() => setPickerFor(null)} />
-                </View>
-              ) : (
-                <Button label="+ Add exercise" kind="secondary" disabled={lifts.length === 0} onPress={() => setPickerFor(di)} />
-              )}
+              <Button label="+ Add exercise" kind="secondary" onPress={() => setPickerFor(di)} />
             </Card>
           ))}
+          <ExercisePicker
+            visible={pickerFor !== null}
+            lifts={data.lifts}
+            location={location}
+            onPick={(lift, isNew) => { if (pickerFor !== null) addSlot(pickerFor, lift, isNew); }}
+            onClose={() => setPickerFor(null)}
+          />
         </>
       ) : null}
 
@@ -218,8 +233,24 @@ export default function NewProgram() {
     </Screen>
   );
 
+  function slotNote(lift: Lift | undefined) {
+    if (!lift) return null;
+    const parts: string[] = [];
+    if (isBodyweight(lift)) parts.push((lift.startLoad ?? 0) > 0 ? `Bodyweight + ${lift.startLoad} lb` : 'Bodyweight: reps first, then added weight');
+    else parts.push(lift.oneRM > 0 ? `Max ${lift.oneRM} lb` : 'Max not set: you’ll pick the weight in your first workout');
+    const missing = location && !hasEquipment(lift, location);
+    return (
+      <>
+        <Text style={{ fontSize: 13, color: c.textMuted }}>{parts.join(' · ')}</Text>
+        {missing ? <Text style={{ fontSize: 13, color: c.warning }}>Needs equipment {location.name} doesn’t have</Text> : null}
+      </>
+    );
+  }
+
   function renderReview(p: NonNullable<typeof preview>) {
     const hasActive = !!data.activeProgramId;
+    const usedIds = new Set(p.days.flatMap((d) => d.slots.map((s) => s.liftId)));
+    const toCalibrate = data.lifts.filter((l) => usedIds.has(l.id) && !isBodyweight(l) && l.oneRM <= 0);
     const warnings = checkProgram(p, data.lifts);
     const volume = Object.entries(weeklySetsPerMuscle(p, data.lifts)) as [Muscle, number][];
     const band = GOALS[p.goal].weeklySetBand;
@@ -230,6 +261,11 @@ export default function NewProgram() {
           {GOALS[p.goal].title} · {p.days.length} days/week · {p.blockWeeks} weeks, then a deload. Week 1 is set one rep easier than planned in case your maxes are out of date.
         </Body>
         {warnings.map((w, i) => <Notice key={i}>{w.message}</Notice>)}
+        {toCalibrate.length > 0 ? (
+          <Notice kind="info">
+            No max yet for {toCalibrate.map((l) => l.name).join(', ')}. In your first workout, pick a weight you can do for the target reps with the target reps in reserve; the app sets the rest from there. Or enter a max on the Maxes tab first.
+          </Notice>
+        ) : null}
         <Card>
           <Heading>Weekly sets per muscle</Heading>
           {band ? <Body muted>Target for growth: about {band[0]}-{band[1]} sets. Helper muscles count half.</Body> : null}

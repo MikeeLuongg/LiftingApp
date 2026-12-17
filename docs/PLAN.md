@@ -22,6 +22,18 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - **Fatigue:** two sessions in a row where at least half the set groups dropped trigger a suggested deload. You can accept or dismiss it.
 - **Volume check:** direct sets count 1 and indirect sets count 0.5. For the growth goals, the app flags any muscle outside 10-20 sets a week.
 
+## Exercise library and locations
+- **Library:** 82 exercises. Each one lists the muscles it trains (direct and helper), the equipment it needs, how it's loaded (barbell, plate machine, dumbbell per hand, cable stack, kettlebell, bodyweight) and its movement pattern (squat, hinge, horizontal push, vertical pull, and so on).
+- **Locations:** each has a name, an equipment checklist and weight limits: the smallest barbell jump, the heaviest dumbbell, the gap between dumbbells, and the gap between plates on cable and machine stacks.
+- **Building a program:** the library shows only what the program's location has, and weights round to that location's steps. Weight increases are at least one step (a dumbbell jump of 5 lb, for example).
+- **Training somewhere else:** pick the location on Today.
+  - Exercises it can't do get swap suggestions: library exercises with the same movement pattern that it can do, with your own lifts and the most shared main muscles first. You can swap, skip it for the day, or do it anyway.
+  - A swap is logged in history but doesn't change the original exercise's plan.
+  - If the heaviest weight is too light (dumbbells that stop at 50 lb, say), you use the heaviest weight with more reps, worked out from your estimated max at the same RIR. Your regular weight is kept for next time, because a lighter weight isn't a sign you got weaker.
+- **When a weight can't go up:** if you reach the top of the range at the location's heaviest weight, or on a bodyweight exercise with no way to add weight, the rep target keeps climbing (up to 5 past the top of the range) instead of the weight. Sets far from failure still build muscle when you take them close to failure (Schoenfeld 2017, load).
+- **Unknown max:** leave it blank and the first workout calibrates it. You pick a weight for the target reps at the target RIR, that set gives the estimated max, and every other set group of that lift gets a weight from it.
+- **Bodyweight exercises:** the weight is added weight (0 = bodyweight only). They progress by reps first. At the top of the range with reps to spare, the app adds the smallest step (for example 5 lb on a dip belt or a held dumbbell), then progresses that the normal way. They have no estimated max, because the app doesn't know your bodyweight.
+
 ## Sources
 - Plotkin et al. 2022, load vs. rep progression: https://pubmed.ncbi.nlm.nih.gov/36199287/
 - Robinson et al. 2024, proximity to failure: https://sportrxiv.org/index.php/server/preprint/download/295/699/654

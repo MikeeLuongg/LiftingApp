@@ -105,8 +105,8 @@ export function Field({ label, hint, ...input }: TextInputProps & { label: strin
   );
 }
 
-export function Stepper({ label, value, min, max, onChange, format }: {
-  label: string; value: number; min: number; max: number; onChange: (v: number) => void; format?: (v: number) => string;
+export function Stepper({ label, value, min, max, onChange, format, step = 1 }: {
+  label: string; value: number; min: number; max: number; onChange: (v: number) => void; format?: (v: number) => string; step?: number;
 }) {
   const c = useColors();
   const btn = (txt: string, next: number, disabled: boolean) => (
@@ -124,11 +124,11 @@ export function Stepper({ label, value, min, max, onChange, format }: {
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <Text style={{ fontSize: 15, color: c.text, flex: 1 }}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-        {btn('−', value - 1, value <= min)}
+        {btn('−', Math.max(min, value - step), value <= min)}
         <Text style={{ fontSize: 17, fontWeight: '600', color: c.text, minWidth: 28, textAlign: 'center' }}>
           {format ? format(value) : value}
         </Text>
-        {btn('+', value + 1, value >= max)}
+        {btn('+', Math.min(max, value + step), value >= max)}
       </View>
     </View>
   );

@@ -4,6 +4,8 @@ A personal iPhone workout app (Expo / React Native, TypeScript) that builds a pr
 
 - **Goals, chosen per program:** Strength, Muscle growth, or Strength + size
 - **Progression:** double progression with reps-in-reserve (RIR) targets, planned deloads, and fatigue detection
+- **Exercise library and locations:** 82 exercises, filtered by each location's equipment. Weights fit its plates and dumbbells, and you get swap suggestions when you train somewhere else.
+- **Bodyweight exercises and unknown maxes:** bodyweight exercises progress by reps, then added weight. If you don't know a max, the first workout calibrates it.
 - **Rest timer, history and progress charts.** All data stays on your phone.
 
 **To run it on your iPhone, follow [`docs/IPHONE_SETUP.md`](docs/IPHONE_SETUP.md).**
@@ -16,6 +18,7 @@ The training rules and the research behind them are in [`docs/PLAN.md`](docs/PLA
 - [x] Phase 3: Today screen, logging, rest timer
 - [x] Phase 4: History and Progress charts
 - [x] Phase 5: polish, backup, running on iPhone
+- [x] Exercise library, locations with equipment and weight limits, swaps, bodyweight progression, calibration
 
 ## Commands
 ```bash
@@ -27,5 +30,5 @@ npm run lint
 npx expo start    # run on your iPhone with Expo Go
 ```
 
-`e2e/` holds a browser click-through (add lifts, build a program, check Today). It needs Playwright:
-`npx expo export --platform web --output-dir /tmp/web && node e2e/serve.js /tmp/web & node e2e/flow.js /tmp`
+`e2e/` holds browser click-throughs. `flow.js` adds lifts, builds a program and logs a workout. `locations.js` covers locations, swaps, calibration and bodyweight lifts. They need Playwright:
+`npx expo export --platform web --output-dir /tmp/web && node e2e/serve.js /tmp/web & node e2e/flow.js /tmp && node e2e/locations.js /tmp`

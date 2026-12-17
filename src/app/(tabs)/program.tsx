@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { GOALS } from '../../engine/goals';
 import { useStore } from '../../store/StoreProvider';
-import { Button, EmptyState, Screen } from '../../ui/components';
+import { Body, Button, EmptyState, Heading, Screen } from '../../ui/components';
 import { weekLabel } from '../../ui/labels';
 import { radius, space, useColors } from '../../ui/theme';
 
@@ -15,9 +15,7 @@ export default function ProgramsScreen() {
       {data.programs.length === 0 ? (
         <EmptyState
           title="No programs yet"
-          body={data.lifts.length === 0
-            ? 'Add your lifts on the Maxes tab, then build a program from them.'
-            : 'Build a program: pick a goal, your training days and your lifts.'}
+          body="Build a program: pick a goal, your training days and exercises from the library."
         />
       ) : (
         data.programs.map((p) => {
@@ -43,14 +41,28 @@ export default function ProgramsScreen() {
           );
         })
       )}
-      <Button
-        label="New program"
-        disabled={data.lifts.length === 0}
-        onPress={() => router.push('/program/new')}
-      />
-      {data.lifts.length === 0 ? (
-        <Button label="Go to Maxes" kind="secondary" onPress={() => router.push('/maxes')} />
-      ) : null}
+      <Button label="New program" onPress={() => router.push('/program/new')} />
+
+      <Heading>Locations</Heading>
+      <Body muted>Where you train and what equipment each place has. Programs and workouts use it to pick exercises and round weights.</Body>
+      {data.locations.map((l) => (
+        <Pressable
+          key={l.id}
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/location/[id]', params: { id: l.id } })}
+          style={({ pressed }) => ({
+            backgroundColor: c.card, borderRadius: radius.md, padding: space.lg, gap: 4,
+            borderWidth: 1, borderColor: c.border, opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{l.name}</Text>
+          <Text style={{ fontSize: 14, color: c.textMuted }} numberOfLines={2}>
+            {l.equipment.length === 0 ? 'Bodyweight only' : `${l.equipment.length} kinds of equipment`}
+            {l.equipment.includes('dumbbells') ? ` · dumbbells up to ${l.limits.dumbbellMax} lb` : ''}
+          </Text>
+        </Pressable>
+      ))}
+      <Button label="Add a location" kind="secondary" onPress={() => router.push({ pathname: '/location/[id]', params: { id: 'new' } })} />
     </Screen>
   );
 }

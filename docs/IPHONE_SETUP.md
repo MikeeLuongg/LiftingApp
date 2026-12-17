@@ -62,6 +62,8 @@ These only work on a real iPhone, so they haven't been tested yet:
 - [ ] The **screen stays on** during a workout.
 - [ ] The weight and reps fields and the RIR buttons are easy to tap, and the keyboard doesn't cover them.
 - [ ] Close Expo Go mid-workout, reopen it: your logged sets are still there.
+- [ ] The **exercise library** opens as a sheet, and search and the muscle filters work. Dumbbell weights take decimals (2.5 lb steps) if a location uses them.
+- [ ] Pick a different **location** on Today: swaps show for exercises it can't do, and the weights fit its dumbbells.
 
 ## 6. Optional: use it without your Mac running
 In the mode above, the app's code loads from your Mac, so the Mac must be on. To use the app anywhere, publish it to Expo's servers with **EAS Update** (free tier). Then Expo Go loads it from there.

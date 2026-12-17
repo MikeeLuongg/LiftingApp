@@ -45,7 +45,7 @@ export interface LiftRecords {
 }
 
 /** Personal records per lift: heaviest set and best single-set estimated max. */
-export function personalRecords(sessions: SessionRecord[]): LiftRecords[] {
+export function personalRecords(sessions: SessionRecord[], bodyweightIds: ReadonlySet<string> = new Set()): LiftRecords[] {
   const out = new Map<string, LiftRecords>();
   for (const s of sessions) {
     const seen = new Set<string>();
@@ -54,10 +54,12 @@ export function personalRecords(sessions: SessionRecord[]): LiftRecords[] {
       if (!r) { r = { liftId: g.liftId, liftName: g.liftName, heaviest: null, bestEstimate: null, sessions: 0 }; out.set(g.liftId, r); }
       if (g.sets.length > 0 && !seen.has(g.liftId)) { r.sessions += 1; seen.add(g.liftId); }
       for (const set of g.sets) {
-        if (set.reps <= 0 || set.load <= 0) continue;
+        const bw = bodyweightIds.has(g.liftId);
+        if (set.reps <= 0 || (set.load <= 0 && !bw)) continue;
         if (!r.heaviest || set.load > r.heaviest.load || (set.load === r.heaviest.load && set.reps > r.heaviest.reps)) {
           r.heaviest = { load: set.load, reps: set.reps, date: s.date };
         }
+        if (bw) continue; // no max estimate without your bodyweight
         const e = Math.round(estimate1RM(set.load, set.reps, set.rir));
         if (!r.bestEstimate || e > r.bestEstimate.value) {
           r.bestEstimate = { value: e, load: set.load, reps: set.reps, rir: set.rir, date: s.date };

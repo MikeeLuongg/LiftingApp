@@ -1,9 +1,10 @@
 // Program engine: build a program from your maxes, plan each session, and adjust
 // future weights from what you logged (double progression + RIR autoregulation).
 import { DEFAULT_BLOCK_WEEKS, DELOAD_RIR, GOALS } from './goals';
+import { EXTRA_REPS_WHEN_CAPPED, fitLoad, isBodyweight, liftLoading, maxFor, roundTo, stepFor } from './locations';
 import { clamp, estimate1RM, loadFor, rirForWeek, round5 } from './math';
 import type {
-  Adjustment, DayPlan, Goal, Lift, LoggedGroup, Muscle, PlannedGroup, Program, Role, SetGroupState,
+  Adjustment, DayPlan, Goal, Lift, Location, LoggedGroup, Muscle, PlannedGroup, Program, Role, SetGroupState,
 } from './types';
 
 let idCounter = 0;
@@ -17,6 +18,17 @@ export interface NewProgramInput {
   goal: Goal;
   days: { name: string; slots: { liftId: string; role: Role }[] }[];
   blockWeeks?: number;
+  locationId?: string;
+}
+
+/**
+ * Starting weight for a set group: from your max (with one extra rep in reserve), rounded to the
+ * location's steps. 0 = calibrate in the first workout. Bodyweight lifts start at their added weight.
+ */
+function startingLoad(lift: Lift, reps: number, rir: number, location?: Location): number {
+  if (isBodyweight(lift)) return fitLoad(lift.startLoad ?? 0, 'bodyweight', location).load;
+  if (lift.oneRM <= 0) return 0;
+  return fitLoad(loadFor(lift.oneRM, reps, rir + 1), liftLoading(lift), location).load;
 }
 
 /** Biggest single-session change to the estimated max (fraction). */
@@ -36,7 +48,7 @@ function liftMap(lifts: Lift[]): Map<string, Lift> {
 }
 
 /** Create a program. Week-1 loads use one extra rep in reserve in case your maxes are stale. */
-export function createProgram(input: NewProgramInput, lifts: Lift[]): Program {
+export function createProgram(input: NewProgramInput, lifts: Lift[], location?: Location): Program {
   const preset = GOALS[input.goal];
   const byId = liftMap(lifts);
   const blockWeeks = input.blockWeeks ?? DEFAULT_BLOCK_WEEKS;
@@ -47,11 +59,11 @@ export function createProgram(input: NewProgramInput, lifts: Lift[]): Program {
     slots: d.slots.map((s) => {
       const lift = byId.get(s.liftId);
       if (!lift) throw new Error(`Unknown lift ${s.liftId}`);
-      e1rm[lift.id] = lift.oneRM;
+      if (!isBodyweight(lift) && lift.oneRM > 0) e1rm[lift.id] = lift.oneRM;
       const groups: SetGroupState[] = preset.groups[s.role].map((spec) => ({
         spec: { ...spec },
         targetReps: spec.repMin,
-        load: round5(loadFor(lift.oneRM, spec.repMin, spec.rirStart + 1)),
+        load: startingLoad(lift, spec.repMin, spec.rirStart, location),
       }));
       return { id: makeId('slot'), liftId: lift.id, role: s.role, groups };
     }),
@@ -71,6 +83,7 @@ export function createProgram(input: NewProgramInput, lifts: Lift[]): Program {
     e1rm,
     badSessionStreak: 0,
     deloadSuggested: false,
+    ...(input.locationId ? { locationId: input.locationId } : {}),
   };
 }
 
@@ -105,10 +118,11 @@ export function planSession(program: Program, dayIndex = program.nextDayIndex): 
   return out;
 }
 
-function increaseStep(load: number, lift: Lift): number {
+/** +10 lb lower body, +5 lb upper body, at most ~10% of the load, at least the location's smallest step. */
+function increaseStep(load: number, lift: Lift, step: number): number {
   const regionStep = lift.region === 'lower' ? 10 : 5;
-  const cap = Math.max(5, round5(load * MAX_INCREASE_FRACTION));
-  return Math.min(regionStep, cap);
+  const cap = Math.max(step, roundTo(load * MAX_INCREASE_FRACTION, step));
+  return Math.max(step, roundTo(Math.min(regionStep, cap), step));
 }
 
 /**
@@ -117,15 +131,25 @@ function increaseStep(load: number, lift: Lift): number {
  * Returns a new Program object (the input is not mutated).
  */
 export function applySession(
-  input: Program, lifts: Lift[], logged: LoggedGroup[],
+  input: Program, lifts: Lift[], logged: LoggedGroup[], location?: Location,
 ): { program: Program; adjustments: Adjustment[] } {
   const program: Program = structuredClone(input);
   const byId = liftMap(lifts);
   const day = program.days[program.nextDayIndex];
   const adjustments: Adjustment[] = [];
+  /** Best estimated max per lift from this session's sets (weighted lifts only). */
+  const measured: Record<string, number> = {};
+
+  for (const lg of logged) {
+    const slot = day?.slots.find((s) => s.id === lg.slotId);
+    const lift = slot ? byId.get(slot.liftId) : undefined;
+    if (!lift || isBodyweight(lift)) continue;
+    for (const s of lg.sets) {
+      if (s.load > 0 && s.reps > 0) measured[lift.id] = Math.max(measured[lift.id] ?? 0, estimate1RM(s.load, s.reps, s.rir));
+    }
+  }
 
   if (day && !program.isDeloadWeek) {
-    const measured: Record<string, number> = {};
     /** Lifts where a set group went worse than planned this session. */
     const underperformed = new Set<string>();
 
@@ -136,16 +160,21 @@ export function applySession(
       if (!slot || !g || !lift || lg.sets.length === 0) continue;
 
       const { spec } = g;
+      const loading = liftLoading(lift);
+      const bodyweight = loading === 'bodyweight';
+      const step = stepFor(loading, location);
       const targetRir = rirForWeek(spec.rirStart, spec.rirEnd, program.week, program.blockWeeks);
       const base = lg.sets[0].load;
       const avgRir = lg.sets.reduce((a, s) => a + s.rir, 0) / lg.sets.length;
       const minReps = Math.min(...lg.sets.map((s) => s.reps));
 
-      for (const s of lg.sets) {
-        if (s.load > 0 && s.reps > 0) {
-          const e = estimate1RM(s.load, s.reps, s.rir);
-          measured[lift.id] = Math.max(measured[lift.id] ?? 0, e);
-        }
+      if (lg.keepLoad) {
+        adjustments.push({
+          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'hold',
+          oldLoad: g.load, newLoad: g.load, newTargetReps: g.targetReps,
+          reason: `The weight was limited by the equipment here, so your regular ${g.load} lb stays for next time.`,
+        });
+        continue;
       }
 
       const tooHard = minReps < spec.repMin || avgRir <= targetRir - 2;
@@ -154,23 +183,46 @@ export function applySession(
       const avgReps = lg.sets.reduce((a, s) => a + s.reps, 0) / lg.sets.length;
       const topReached = avgReps >= spec.repMax - (lg.sets.length > 1 ? 1 : 0) && avgRir >= targetRir;
 
+      const added = bodyweight ? ' added' : '';
       let adj: Adjustment;
-      if (tooHard) {
-        const newLoad = Math.min(round5(base * (1 - DECREASE_FRACTION)), base - 5);
+      if (tooHard && bodyweight && base === 0) {
+        adj = {
+          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'hold',
+          oldLoad: 0, newLoad: 0, newTargetReps: spec.repMin,
+          reason: `That was harder than planned. Bodyweight only is the lightest option, so aim for ${spec.repMin} reps next time, or swap in an easier variation.`,
+        };
+      } else if (tooHard) {
+        const newLoad = Math.min(roundTo(base * (1 - DECREASE_FRACTION), step), base - step);
         adj = {
           slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'decrease',
           oldLoad: base, newLoad: Math.max(newLoad, 0), newTargetReps: spec.repMin,
           reason: minReps < spec.repMin
-            ? `You got ${minReps} reps, below the ${spec.repMin}-rep minimum, so the weight drops about 5%.`
-            : `Sets were about ${Math.round(targetRir - avgRir)} reps harder than the RIR ${targetRir} target, so the weight drops about 5%.`,
+            ? `You got ${minReps} reps, below the ${spec.repMin}-rep minimum, so the${added} weight drops about 5%.`
+            : `Sets were about ${Math.round(targetRir - avgRir)} reps harder than the RIR ${targetRir} target, so the${added} weight drops about 5%.`,
         };
       } else if (topReached) {
-        const step = increaseStep(base, lift);
-        adj = {
-          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'increase',
-          oldLoad: base, newLoad: base + step, newTargetReps: spec.repMin,
-          reason: `You reached the top of the ${spec.repMin}-${spec.repMax} rep range with reps to spare, so the weight goes up ${step} lb and reps reset to ${spec.repMin}.`,
-        };
+        const inc = increaseStep(base, lift, step);
+        const max = maxFor(loading, location);
+        if (base + inc > max) {
+          // Can't go heavier here: keep adding reps past the top of the range instead.
+          const cap = spec.repMax + EXTRA_REPS_WHEN_CAPPED;
+          const next = Math.min(Math.max(minReps + 1, g.targetReps), cap);
+          adj = {
+            slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'hold',
+            oldLoad: base, newLoad: base, newTargetReps: next,
+            reason: bodyweight && max === 0
+              ? `You reached the top of the rep range. There's no way to add weight here, so keep adding reps (up to ${cap}).`
+              : `You reached the top of the rep range, but ${base} lb is the heaviest here, so keep adding reps (up to ${cap}).`,
+          };
+        } else {
+          adj = {
+            slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'increase',
+            oldLoad: base, newLoad: base + inc, newTargetReps: spec.repMin,
+            reason: bodyweight && base === 0
+              ? `You reached the top of the ${spec.repMin}-${spec.repMax} rep range with reps to spare. Time to add weight: ${inc} lb (hold a dumbbell or use a dip belt), and reps reset to ${spec.repMin}.`
+              : `You reached the top of the ${spec.repMin}-${spec.repMax} rep range with reps to spare, so the${added} weight goes up ${inc} lb and reps reset to ${spec.repMin}.`,
+          };
+        }
       } else {
         const next = clamp(minReps + 1, spec.repMin, spec.repMax);
         adj = {
@@ -189,7 +241,8 @@ export function applySession(
     // A session that went as planned only shows you're at least that strong, so the
     // estimate can only go down when a set group actually went worse than planned.
     for (const [liftId, value] of Object.entries(measured)) {
-      const prev = program.e1rm[liftId] ?? value;
+      const prev = program.e1rm[liftId];
+      if (!prev) continue; // first estimate: set below
       if (value < prev && !underperformed.has(liftId)) continue;
       const bounded = clamp(value, prev * (1 - E1RM_MAX_CHANGE), prev * (1 + E1RM_MAX_CHANGE));
       program.e1rm[liftId] = Math.round(prev + E1RM_SMOOTHING * (bounded - prev));
@@ -202,8 +255,32 @@ export function applySession(
     if (program.badSessionStreak >= 2) program.deloadSuggested = true;
   }
 
+  calibrate(program, byId, measured, location);
   advance(program);
   return { program, adjustments };
+}
+
+/**
+ * Lifts whose max wasn't known: the first logged sets set the estimated max, and every other
+ * set group of that lift still waiting for a weight gets one from it.
+ */
+function calibrate(program: Program, byId: Map<string, Lift>, measured: Record<string, number>, location?: Location): void {
+  for (const [liftId, value] of Object.entries(measured)) {
+    if (program.e1rm[liftId]) continue;
+    const e1 = Math.round(value);
+    program.e1rm[liftId] = e1;
+    const lift = byId.get(liftId);
+    for (const day of program.days) {
+      for (const slot of day.slots) {
+        if (slot.liftId !== liftId) continue;
+        for (const g of slot.groups) {
+          if (g.load > 0) continue;
+          const rir = rirForWeek(g.spec.rirStart, g.spec.rirEnd, program.week, program.blockWeeks);
+          g.load = fitLoad(loadFor(e1, g.targetReps, rir + 1), liftLoading(lift), location).load;
+        }
+      }
+    }
+  }
 }
 
 function advance(program: Program): void {
@@ -238,17 +315,18 @@ function startNewBlock(program: Program): void {
  * program and recompute its weights for the current rep targets and this week's RIR
  * (plus one extra rep in reserve, as in week 1).
  */
-export function resyncWithMaxes(input: Program, lifts: Lift[]): Program {
+export function resyncWithMaxes(input: Program, lifts: Lift[], location?: Location): Program {
   const program: Program = structuredClone(input);
   const byId = liftMap(lifts);
   for (const day of program.days) {
     for (const slot of day.slots) {
       const lift = byId.get(slot.liftId);
-      if (!lift) continue;
-      program.e1rm[lift.id] = lift.oneRM;
+      if (!lift || isBodyweight(lift)) continue; // bodyweight lifts have no max to re-sync from
+      if (lift.oneRM > 0) program.e1rm[lift.id] = lift.oneRM;
+      else delete program.e1rm[lift.id];
       for (const g of slot.groups) {
         const rir = rirForWeek(g.spec.rirStart, g.spec.rirEnd, program.week, program.blockWeeks);
-        g.load = round5(loadFor(lift.oneRM, g.targetReps, rir + 1));
+        g.load = startingLoad(lift, g.targetReps, rir, location);
       }
     }
   }

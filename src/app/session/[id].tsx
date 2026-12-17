@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import type { Outcome } from '../../engine/types';
 import { useStore } from '../../store/StoreProvider';
 import { Body, Button, Card, confirm, EmptyState, Heading, Notice, Row, Screen, Title } from '../../ui/components';
-import { formatSets } from '../../ui/labels';
+import { formatLoad, formatSets } from '../../ui/labels';
 import { space, useColors } from '../../ui/theme';
 
 const OUTCOME: Record<Outcome, { icon: string; text: string }> = {
@@ -24,6 +24,7 @@ export default function SessionSummary() {
   const outcomeColor = (o: Outcome) => (o === 'increase' ? c.success : o === 'decrease' ? c.danger : c.primary);
   const date = new Date(session.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
   const liftIds = Object.keys(session.e1rmAfter);
+  const liftOf = (liftId: string) => data.lifts.find((l) => l.id === liftId);
 
   return (
     <Screen>
@@ -49,12 +50,14 @@ export default function SessionSummary() {
         return (
           <Card key={i}>
             <Heading>{g.liftName} · {g.label}</Heading>
-            <Body muted>Planned: {g.planned.sets} × {g.planned.reps} @ {g.planned.load} lb, RIR {g.planned.rir}</Body>
-            <Body>Did: {formatSets(g.sets)}</Body>
+            <Body muted>Planned: {g.planned.sets} × {g.planned.reps} @ {g.planned.calibrate ? 'your pick' : formatLoad(g.planned.load, liftOf(g.liftId))}, RIR {g.planned.rir}</Body>
+            <Body>Did: {formatSets(g.sets, liftOf(g.liftId))}</Body>
             {adj ? (
               <View style={{ gap: 4, marginTop: space.xs }}>
                 <Text style={{ fontSize: 15, fontWeight: '700', color: outcomeColor(adj.outcome) }}>
-                  {OUTCOME[adj.outcome].icon} {OUTCOME[adj.outcome].text}: next time {adj.newLoad} lb × {adj.newTargetReps}
+                  {g.planned.swappedFrom
+                    ? '● Swapped in today'
+                    : `${OUTCOME[adj.outcome].icon} ${OUTCOME[adj.outcome].text}: next time ${formatLoad(adj.newLoad, liftOf(g.liftId))} × ${adj.newTargetReps}`}
                 </Text>
                 <Body muted>Why: {adj.reason}</Body>
               </View>

@@ -1,24 +1,24 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { LIFT_LIBRARY } from '../../engine/presets';
 import { useStore } from '../../store/StoreProvider';
-import { Body, Button, Card, Chip, ChipRow, EmptyState, Heading, Screen } from '../../ui/components';
-import { MUSCLE_LABEL } from '../../ui/labels';
+import { Button, Card, EmptyState, Screen } from '../../ui/components';
+import { ExercisePicker } from '../../ui/ExercisePicker';
+import { maxLabel, MUSCLE_LABEL } from '../../ui/labels';
 import { space, useColors } from '../../ui/theme';
 
 export default function MaxesScreen() {
   const { data } = useStore();
   const c = useColors();
   const lifts = [...data.lifts].sort((a, b) => a.name.localeCompare(b.name));
-  const have = new Set(data.lifts.map((l) => l.name.toLowerCase()));
-  const suggestions = LIFT_LIBRARY.filter((t) => !have.has(t.name.toLowerCase()));
+  const [browsing, setBrowsing] = useState(false);
 
   return (
     <Screen>
       {lifts.length === 0 ? (
         <EmptyState
           title="Add your lifts"
-          body="Enter a max for each lift you train. Programs use these to set your starting weights."
+          body="Pick exercises from the library and enter a max for each one you know. Programs use these to set your starting weights; without one, your first workout sets it."
         />
       ) : (
         <Card style={{ padding: 0, gap: 0 }}>
@@ -38,28 +38,24 @@ export default function MaxesScreen() {
                   {l.primary.map((m) => MUSCLE_LABEL[m]).join(', ')}
                 </Text>
               </View>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: c.text }}>{l.oneRM} lb</Text>
+              <Text style={{ fontSize: 18, fontWeight: '700', color: l.oneRM > 0 || l.loading === 'bodyweight' ? c.text : c.textMuted }}>
+                {maxLabel(l)}
+              </Text>
             </Pressable>
           ))}
         </Card>
       )}
 
-      {suggestions.length > 0 ? (
-        <Card>
-          <Heading>Quick add</Heading>
-          <Body muted>Tap a lift to enter your max.</Body>
-          <ChipRow>
-            {suggestions.map((t) => (
-              <Chip
-                key={t.name}
-                label={`+ ${t.name}`}
-                onPress={() => router.push({ pathname: '/lift/[id]', params: { id: 'new', template: t.name } })}
-              />
-            ))}
-          </ChipRow>
-        </Card>
-      ) : null}
-
+      <Button label="Browse the exercise library" onPress={() => setBrowsing(true)} />
+      <ExercisePicker
+        visible={browsing}
+        lifts={data.lifts}
+        onClose={() => setBrowsing(false)}
+        onPick={(lift, isNew) => {
+          setBrowsing(false);
+          router.push({ pathname: '/lift/[id]', params: isNew ? { id: 'new', libraryId: lift.libraryId } : { id: lift.id } });
+        }}
+      />
       <Button
         label="Add a custom lift"
         kind="secondary"

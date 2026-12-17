@@ -1,5 +1,6 @@
 // Core data types for the LiftLog program engine.
 // The engine is plain TypeScript (no React Native imports) so it can be unit-tested in Node.
+import type { Equipment, Loading, Pattern } from './library';
 
 export type Goal = 'strength' | 'hypertrophy' | 'powerbuilding';
 
@@ -12,9 +13,22 @@ export type Region = 'upper' | 'lower';
 export interface Lift {
   id: string;
   name: string;
-  /** Current 1-rep max in lb (entered directly, or estimated from weight x reps). */
+  /**
+   * Current 1-rep max in lb (entered directly, or estimated from weight x reps).
+   * 0 means "not known yet": the first workout calibrates it. Unused for bodyweight lifts.
+   */
   oneRM: number;
   region: Region;
+  /** The library exercise this lift came from (unset for custom lifts). */
+  libraryId?: string;
+  /** How it's loaded. Missing on older saves, meaning barbell. */
+  loading?: Loading;
+  /** Equipment it needs. Empty or missing means it can be done anywhere. */
+  equipment?: Equipment[];
+  /** Movement pattern, used to suggest swaps. */
+  pattern?: Pattern;
+  /** Bodyweight lifts only: added weight to start with (0 = bodyweight only). */
+  startLoad?: number;
   /** Muscles trained directly: each set counts as 1 set for these. */
   primary: Muscle[];
   /** Muscles trained indirectly: each set counts as 0.5 sets for these. */
@@ -73,6 +87,27 @@ export interface Program {
   /** Consecutive sessions where most set groups went badly (fatigue signal). */
   badSessionStreak: number;
   deloadSuggested: boolean;
+  /** Where the program is planned for (filters the exercise library, rounds weights). */
+  locationId?: string;
+}
+
+/** Weight steps and limits at a location. All in lb. */
+export interface LocationLimits {
+  /** Smallest jump on a barbell or plate-loaded machine (2 x the smallest plate). */
+  plateStep: number;
+  /** Heaviest dumbbell or kettlebell (per hand). */
+  dumbbellMax: number;
+  /** Gap between dumbbells. */
+  dumbbellStep: number;
+  /** Gap between plates on cable and machine weight stacks. */
+  stackStep: number;
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  equipment: Equipment[];
+  limits: LocationLimits;
 }
 
 /** What the app tells you to do for one set group today. */
@@ -88,6 +123,14 @@ export interface PlannedGroup {
   repMax: number;
   rir: number;
   restSec: number;
+  /** Load 0 on a weighted lift: pick a weight in the first set (calibration). */
+  calibrate?: boolean;
+  /** Something about today's plan worth explaining, e.g. a lighter weight at this location. */
+  note?: string;
+  /** Weight was limited by today's equipment, so the regular weight is kept for next time. */
+  keepLoad?: boolean;
+  /** Set when this exercise was swapped for another today; liftId is then the swap's. */
+  swappedFrom?: string;
 }
 
 export interface LoggedSet {
@@ -101,6 +144,8 @@ export interface LoggedGroup {
   slotId: string;
   groupIndex: number;
   sets: LoggedSet[];
+  /** Count the sets toward the estimated max, but keep the planned weight (see PlannedGroup.keepLoad). */
+  keepLoad?: boolean;
 }
 
 export type Outcome = 'increase' | 'hold' | 'decrease';

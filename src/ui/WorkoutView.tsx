@@ -3,12 +3,14 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
-import type { PlannedGroup } from '../engine/types';
+import { liftLoading, stepFor } from '../engine/locations';
+import type { Lift, PlannedGroup } from '../engine/types';
 import { makeId } from '../engine/program';
+import { locationById } from '../store/reducer';
 import { useStore } from '../store/StoreProvider';
 import { completeWorkout, countSets, type ActiveWorkout, type WorkoutSet } from '../store/workout';
 import { Body, Button, Card, confirm, Heading, notify, Screen, Title } from './components';
-import { formatRest, weekLabel } from './labels';
+import { formatLoad, formatRest, weekLabel } from './labels';
 import { RestBar, useRestControls } from './RestBar';
 import { cancelRestEnd, tap } from './rest';
 import { radius, space, useColors } from './theme';
@@ -21,6 +23,9 @@ const useKeepScreenOn = Platform.OS === 'web' ? () => {} : useKeepAwake;
 /** What to aim for, in plain words. */
 export function guidance(p: PlannedGroup): string {
   const reps = p.reps < p.repMax ? `${p.reps} reps (up to ${p.repMax} if it moves well)` : `${p.reps} reps`;
+  if (p.calibrate) {
+    return `Pick a weight you can lift for ${p.reps} reps with about ${p.rir} left in the tank. Your first set sets your max for this lift.`;
+  }
   if (p.label.includes('deload')) return `Easy week: ${p.reps} reps, stopping about 4 reps short of failure.`;
   if (p.rir === 0) return `Aim for ${reps}, going to the last rep you can do with good form.`;
   return `Aim for ${reps}, stopping with about ${p.rir} rep${p.rir === 1 ? '' : 's'} left in the tank.`;
@@ -34,7 +39,8 @@ function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft === null) return;
-    const n = Math.round(Number(draft));
+    // Weights can use half steps (2.5 lb); reps are whole numbers.
+    const n = Number.isInteger(step) ? Math.round(Number(draft)) : Math.round(Number(draft) * 100) / 100;
     if (draft.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) onChange(n);
     setDraft(null);
   };
@@ -58,7 +64,7 @@ function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
           onChangeText={setDraft}
           onEndEditing={commit}
           onBlur={commit}
-          keyboardType="number-pad"
+          keyboardType={Number.isInteger(step) ? 'number-pad' : 'decimal-pad'}
           selectTextOnFocus
           style={{ width: 48, textAlign: 'center', fontSize: 18, fontWeight: '700', color: c.text, padding: 0 }}
         />
@@ -69,9 +75,12 @@ function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
   );
 }
 
-function SetRow({ index, set, onChange, onDone }: {
+function SetRow({ index, set, onChange, onDone, lift, step }: {
   index: number; set: WorkoutSet; onChange: (patch: Partial<WorkoutSet>) => void; onDone: () => void;
+  lift: Lift | undefined; step: number;
 }) {
+  const loading = liftLoading(lift);
+  const suffix = loading === 'bodyweight' ? 'lb added' : loading === 'dumbbell' || loading === 'kettlebell' ? 'lb each' : 'lb';
   const c = useColors();
   if (set.done) {
     return (
@@ -83,7 +92,7 @@ function SetRow({ index, set, onChange, onDone }: {
       >
         <Text style={{ fontSize: 16, color: c.success, fontWeight: '700' }}>✓</Text>
         <Text style={{ fontSize: 15, color: c.text, flex: 1 }}>
-          Set {index + 1} · {set.load} lb × {set.reps} · RIR {set.rir === 4 ? '4+' : set.rir}
+          Set {index + 1} · {formatLoad(set.load, lift)} × {set.reps} · RIR {set.rir === 4 ? '4+' : set.rir}
         </Text>
         <Text style={{ fontSize: 13, color: c.textMuted }}>Edit</Text>
       </Pressable>
@@ -93,7 +102,7 @@ function SetRow({ index, set, onChange, onDone }: {
     <View style={{ gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.border }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ fontSize: 15, fontWeight: '600', color: c.text, width: 40 }}>Set {index + 1}</Text>
-        <MiniStepper label={`Set ${index + 1} weight`} value={set.load} step={5} min={0} max={1500} suffix="lb" onChange={(load) => onChange({ load })} />
+        <MiniStepper label={`Set ${index + 1} weight`} value={set.load} step={step} min={0} max={1500} suffix={suffix} onChange={(load) => onChange({ load })} />
         <MiniStepper label={`Set ${index + 1} reps`} value={set.reps} step={1} min={0} max={50} suffix="reps" onChange={(reps) => onChange({ reps })} />
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -133,10 +142,16 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
   const c = useColors();
   const rest = useRestControls();
   const program = data.programs.find((p) => p.id === workout.programId);
-  const nameOf = (id: string) => data.lifts.find((l) => l.id === id)?.name ?? 'Deleted lift';
+  const liftOf = (id: string) => data.lifts.find((l) => l.id === id);
+  const nameOf = (id: string) => liftOf(id)?.name ?? 'Deleted lift';
+  const location = locationById(data, workout.locationId);
   const { done, total } = countSets(workout);
 
   function markDone(gi: number, si: number) {
+    const g = workout.groups[gi];
+    if (g.plan.calibrate && g.sets[si].load <= 0) {
+      return notify('What weight did you use?', 'Enter the weight for this set first, so the app can work out your max.');
+    }
     tap();
     dispatch({ type: 'updateSet', groupIndex: gi, setIndex: si, patch: { done: true } });
     if (done + 1 < total) rest.start(workout.groups[gi].plan.restSec);
@@ -146,7 +161,7 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
   function finish() {
     if (done === 0) return notify('Nothing logged yet', 'Mark at least one set as done, or discard the workout.');
     const go = () => {
-      const result = completeWorkout(data.programs, data.lifts, workout, makeId('sess'), new Date().toISOString());
+      const result = completeWorkout(data.programs, data.lifts, workout, makeId('sess'), new Date().toISOString(), location);
       if (!result) return notify('Could not finish', 'This program changed since the workout started. Discard this workout and start again.');
       cancelRestEnd();
       dispatch({ type: 'finishWorkout', ...result });
@@ -169,17 +184,20 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
       <Screen>
         <Title>{program?.days[workout.dayIndex]?.name ?? 'Workout'}</Title>
         <Body muted>
-          {program ? `${program.name} · ${weekLabel(program)} · ` : ''}{done} of {total} sets done
+          {program ? `${program.name} · ${weekLabel(program)} · ` : ''}{location ? `${location.name} · ` : ''}{done} of {total} sets done
         </Body>
         {workout.groups.map((g, gi) => {
           const firstOfSlot = gi === 0 || workout.groups[gi - 1].plan.slotId !== g.plan.slotId;
+          const lift = liftOf(g.plan.liftId);
           return (
             <Card key={`${g.plan.slotId}-${g.plan.groupIndex}`}>
               {firstOfSlot ? <Heading>{nameOf(g.plan.liftId)}</Heading> : null}
+              {firstOfSlot && g.plan.swappedFrom ? <Body muted>Instead of {nameOf(g.plan.swappedFrom)} today</Body> : null}
               <Text style={{ fontSize: 14, fontWeight: '600', color: c.primary }}>
-                {g.plan.label} · {g.plan.sets} × {g.plan.reps} @ {g.plan.load} lb · rest {formatRest(g.plan.restSec)}
+                {g.plan.label} · {g.plan.sets} × {g.plan.reps} @ {g.plan.calibrate ? 'your pick' : formatLoad(g.plan.load, lift)} · rest {formatRest(g.plan.restSec)}
               </Text>
               <Body muted>{guidance(g.plan)}</Body>
+              {g.plan.note ? <Text style={{ fontSize: 13, color: c.warning }}>{g.plan.note}</Text> : null}
               {g.sets.map((s, si) => (
                 <SetRow
                   key={si}
@@ -187,6 +205,8 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
                   set={s}
                   onChange={(patch) => dispatch({ type: 'updateSet', groupIndex: gi, setIndex: si, patch })}
                   onDone={() => markDone(gi, si)}
+                  lift={lift}
+                  step={stepFor(liftLoading(lift), location)}
                 />
               ))}
             </Card>

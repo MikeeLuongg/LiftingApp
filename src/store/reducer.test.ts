@@ -52,5 +52,8 @@ test('parseStoredData rejects junk and accepts a valid save', () => {
   assert.equal(parseStoredData('not json'), null);
   assert.equal(parseStoredData('{"lifts": 5}'), null);
   const s = withProgram();
-  assert.deepEqual(parseStoredData(JSON.stringify(s)), s);
+  const parsed = parseStoredData(JSON.stringify(s));
+  assert.deepEqual(parseStoredData(JSON.stringify(parsed)), parsed); // stable once migrated
+  assert.deepEqual(parsed?.programs, s.programs);
+  assert.equal(parsed?.lifts[0].libraryId, 'back-squat');
 });

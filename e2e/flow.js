@@ -12,10 +12,15 @@ const out = process.argv[2];
   const step = async (label, fn) => { try { await fn(); console.log('ok  ', label); } catch (e) { console.log('FAIL', label, e.message.split('\n')[0]); console.log('BODY:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 500)); throw e; } };
 
   await step('open app', async () => { await page.goto('http://localhost:8081/'); await page.getByText('Welcome to LiftLog').waitFor(); });
-  await step('go to maxes', async () => { await btn('Enter my maxes').click(); await page.getByText('Quick add').waitFor(); });
+  await step('go to maxes', async () => {
+    await page.goto('http://localhost:8081/maxes');
+    await btn('Browse the exercise library').waitFor();
+  });
   for (const [name, max] of [['Back Squat', '315'], ['Bench Press', '255'], ['Deadlift', '315']]) {
-    await step(`add ${name} ${max}`, async () => {
-      await btn(`+ ${name}`).click();
+    await step(`add ${name} ${max} from the library`, async () => {
+      await btn('Browse the exercise library').click();
+      await page.getByLabel('Search exercises').fill(name);
+      await btn(`Add ${name}`).click();
       await page.getByPlaceholder('e.g. 315').fill(max);
       await btn('Save').click();
       await page.getByText(`${max} lb`).first().waitFor();
@@ -49,10 +54,9 @@ const out = process.argv[2];
   });
   await step('days: add lifts', async () => {
     await page.getByText('Plan your days').waitFor();
-    const add = async (lift) => { await btn('+ Add exercise').first().click(); await btn(lift).click(); };
-    await add('Back Squat'); await add('Bench Press');
-    await btn('+ Add exercise').nth(1).click(); await btn('Deadlift').click();
-    await btn('+ Add exercise').nth(1).click(); await btn('Bench Press').click();
+    const add = async (day, lift) => { await btn('+ Add exercise').nth(day).click(); await btn(`Add ${lift}`).click(); };
+    await add(0, 'Back Squat'); await add(0, 'Bench Press');
+    await add(1, 'Deadlift'); await add(1, 'Bench Press');
     await btn('Next').click();
   });
   await step('review', async () => { await page.getByText('Weekly sets per muscle').waitFor(); });

@@ -1,13 +1,16 @@
 // App state and every change to it. Pure functions only, so it can be unit-tested in Node.
+import { findLibraryByName } from '../engine/library';
+import { DEFAULT_LIMITS } from '../engine/locations';
 import { dismissDeload, resyncWithMaxes, skipDay, startDeloadNow } from '../engine/program';
-import type { Lift, Program } from '../engine/types';
+import type { Lift, Location, Program } from '../engine/types';
 import { updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
 
 export interface AppData {
   version: number;
   lifts: Lift[];
+  locations: Location[];
   programs: Program[];
   activeProgramId: string | null;
   /** Finished workouts, oldest first. */
@@ -17,7 +20,7 @@ export interface AppData {
 }
 
 export const EMPTY_DATA: AppData = {
-  version: DATA_VERSION, lifts: [], programs: [], activeProgramId: null, sessions: [], activeWorkout: null,
+  version: DATA_VERSION, lifts: [], locations: [], programs: [], activeProgramId: null, sessions: [], activeWorkout: null,
 };
 
 export type Action =
@@ -34,11 +37,17 @@ export type Action =
   | { type: 'setRest'; endsAt: number; durationSec: number }
   | { type: 'clearRest' }
   | { type: 'discardWorkout' }
-  | { type: 'finishWorkout'; program: Program; session: SessionRecord }
+  | { type: 'finishWorkout'; program: Program; session: SessionRecord; lifts?: Lift[] }
+  | { type: 'saveLocation'; location: Location }
+  | { type: 'deleteLocation'; locationId: string }
   | { type: 'skipDay'; programId: string }
   | { type: 'startDeload'; programId: string }
   | { type: 'dismissDeload'; programId: string }
   | { type: 'deleteSession'; sessionId: string };
+
+export function locationById(data: AppData, id: string | undefined): Location | undefined {
+  return id ? data.locations.find((l) => l.id === id) : undefined;
+}
 
 /** Programs that use a lift. A lift in use can't be deleted. */
 export function programsUsingLift(data: AppData, liftId: string): Program[] {
@@ -90,7 +99,23 @@ export function reducer(state: AppData, action: Action): AppData {
       return { ...state, activeProgramId: action.programId };
 
     case 'resyncProgram':
-      return mapProgram(state, action.programId, (p) => resyncWithMaxes(p, state.lifts));
+      return mapProgram(state, action.programId, (p) => resyncWithMaxes(p, state.lifts, locationById(state, p.locationId)));
+
+    case 'saveLocation': {
+      const exists = state.locations.some((l) => l.id === action.location.id);
+      const locations = exists
+        ? state.locations.map((l) => (l.id === action.location.id ? action.location : l))
+        : [...state.locations, action.location];
+      return { ...state, locations };
+    }
+
+    case 'deleteLocation':
+      // Programs planned for it keep their weights and simply stop filtering by it.
+      return {
+        ...state,
+        locations: state.locations.filter((l) => l.id !== action.locationId),
+        programs: state.programs.map((p) => (p.locationId === action.locationId ? { ...p, locationId: undefined } : p)),
+      };
 
     case 'startWorkout':
       if (state.activeWorkout) return state; // one workout at a time
@@ -114,6 +139,7 @@ export function reducer(state: AppData, action: Action): AppData {
     case 'finishWorkout':
       return {
         ...mapProgram(state, action.program.id, () => action.program),
+        lifts: action.lifts ?? state.lifts,
         sessions: [...state.sessions, action.session],
         activeWorkout: null,
       };
@@ -147,7 +173,8 @@ export function parseStoredData(raw: string | null): AppData | null {
     if (!Array.isArray(d.lifts) || !Array.isArray(d.programs)) return null;
     return {
       version: DATA_VERSION,
-      lifts: d.lifts,
+      lifts: d.lifts.map(migrateLift),
+      locations: Array.isArray(d.locations) ? d.locations.map(migrateLocation) : [],
       programs: d.programs,
       activeProgramId: typeof d.activeProgramId === 'string' ? d.activeProgramId : null,
       sessions: Array.isArray(d.sessions) ? d.sessions : [],
@@ -156,4 +183,16 @@ export function parseStoredData(raw: string | null): AppData | null {
   } catch {
     return null;
   }
+}
+
+/** Version 1 lifts have no equipment info: fill it in from the library when the name matches. */
+function migrateLift(l: Lift): Lift {
+  if (l.libraryId || l.loading) return l;
+  const e = findLibraryByName(l.name);
+  if (!e) return l;
+  return { ...l, libraryId: e.id, loading: e.loading, equipment: [...e.equipment], pattern: e.pattern };
+}
+
+function migrateLocation(l: Location): Location {
+  return { ...l, equipment: Array.isArray(l.equipment) ? l.equipment : [], limits: { ...DEFAULT_LIMITS, ...l.limits } };
 }

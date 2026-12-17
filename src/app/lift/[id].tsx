@@ -1,8 +1,9 @@
-// Add or edit a lift: name, max (direct or estimated from a set), body region, muscles.
+// Add or edit a lift: name, max (direct, estimated from a set, or unknown), loading, body region, muscles.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { LIBRARY_BY_ID, LOADING_LABEL, type Loading } from '../../engine/library';
+import { libraryLiftId } from '../../engine/locations';
 import { oneRMFromRepMax, round5 } from '../../engine/math';
-import { LIFT_LIBRARY } from '../../engine/presets';
 import { makeId } from '../../engine/program';
 import type { Lift, Muscle, Region } from '../../engine/types';
 import { isSuspiciousChange, validateLift, validateRepSet } from '../../engine/validate';
@@ -11,17 +12,24 @@ import { useStore } from '../../store/StoreProvider';
 import {
   Body, Button, Card, Chip, ChipRow, confirm, Field, Heading, Notice, notify, Screen,
 } from '../../ui/components';
-import { MUSCLE_LABEL, MUSCLES } from '../../ui/labels';
+import { equipmentSummary, MUSCLE_LABEL, MUSCLES } from '../../ui/labels';
+
+const CUSTOM_LOADINGS: Loading[] = ['barbell', 'dumbbell', 'stack', 'plates', 'bodyweight'];
 
 export default function LiftEditor() {
-  const { id, template } = useLocalSearchParams<{ id: string; template?: string }>();
+  const { id, libraryId } = useLocalSearchParams<{ id: string; libraryId?: string }>();
   const { data, dispatch } = useStore();
   const existing = data.lifts.find((l) => l.id === id);
-  const tpl = LIFT_LIBRARY.find((t) => t.name === template);
+  const tpl = existing ? undefined : LIBRARY_BY_ID.get(libraryId ?? '');
+  const fromLibrary = !!(existing?.libraryId ?? tpl);
 
   const [name, setName] = useState(existing?.name ?? tpl?.name ?? '');
-  const [mode, setMode] = useState<'max' | 'set'>('max');
-  const [maxText, setMaxText] = useState(existing ? String(existing.oneRM) : '');
+  const [loading, setLoading] = useState<Loading>(existing?.loading ?? tpl?.loading ?? 'barbell');
+  const [mode, setMode] = useState<'max' | 'set' | 'unknown'>(existing && existing.oneRM <= 0 ? 'unknown' : 'max');
+  const [maxText, setMaxText] = useState(existing && existing.oneRM > 0 ? String(existing.oneRM) : '');
+  const [startText, setStartText] = useState(String(existing?.startLoad ?? 0));
+  const bodyweight = loading === 'bodyweight';
+  const perHand = loading === 'dumbbell' || loading === 'kettlebell' ? ' per dumbbell' : '';
   const [setLoad, setSetLoad] = useState('');
   const [setReps, setSetReps] = useState('');
   const [region, setRegion] = useState<Region>(existing?.region ?? tpl?.region ?? 'upper');
@@ -39,25 +47,37 @@ export default function LiftEditor() {
   }
 
   function save() {
-    let oneRM: number;
-    if (mode === 'set') {
+    let oneRM = 0;
+    let startLoad: number | undefined;
+    if (bodyweight) {
+      startLoad = round5(Number(startText) || 0);
+      if (startLoad > 300) return notify('Check your lift', 'That added weight looks like a typo.');
+    } else if (mode === 'set') {
       const err = validateRepSet(Number(setLoad), Number(setReps));
       if (err) return notify('Check your set', err);
       oneRM = estimated!;
-    } else {
+    } else if (mode === 'max') {
       oneRM = round5(Number(maxText));
     }
-    const err = validateLift(name, oneRM, primary.length);
+    const err = validateLift(name, oneRM, primary.length, bodyweight || mode === 'unknown');
     if (err) return notify('Check your lift', err);
 
-    const lift: Lift = { id: existing?.id ?? makeId('lift'), name: name.trim(), oneRM, region, primary, secondary };
+    const base = existing ?? (tpl ? { libraryId: tpl.id, equipment: [...tpl.equipment], pattern: tpl.pattern } : {});
+    const lift: Lift = {
+      ...base,
+      id: existing?.id ?? (tpl ? libraryLiftId(tpl) : makeId('lift')),
+      name: name.trim(), oneRM, region, primary, secondary, loading,
+      ...(startLoad !== undefined ? { startLoad } : {}),
+    };
 
     const commit = () => {
       dispatch({ type: 'saveLift', lift });
       if (existing && existing.oneRM !== oneRM && usedBy.length > 0) {
         confirm(
           'Update your programs?',
-          `${usedBy.map((p) => p.name).join(', ')} ${usedBy.length === 1 ? 'uses' : 'use'} this lift. Recalculate its weights from your new max of ${oneRM} lb?`,
+          `${usedBy.map((p) => p.name).join(', ')} ${usedBy.length === 1 ? 'uses' : 'use'} this lift. ${oneRM > 0
+            ? `Recalculate its weights from your new max of ${oneRM} lb?`
+            : 'Clear its weights so your next workout sets them?'}`,
           'Update',
           () => { usedBy.forEach((p) => dispatch({ type: 'resyncProgram', programId: p.id })); router.back(); },
           { destructive: false, onCancel: () => router.back() },
@@ -90,21 +110,47 @@ export default function LiftEditor() {
       </Card>
 
       <Card>
-        <Heading>Your max</Heading>
-        <ChipRow>
-          <Chip label="I know my 1-rep max" selected={mode === 'max'} onPress={() => setMode('max')} />
-          <Chip label="Estimate from a set" selected={mode === 'set'} onPress={() => setMode('set')} />
-        </ChipRow>
-        {mode === 'max' ? (
-          <Field label="1-rep max (lb)" value={maxText} onChangeText={setMaxText} keyboardType="number-pad" placeholder="e.g. 315" />
+        <Heading>How it’s loaded</Heading>
+        {fromLibrary ? (
+          <Body muted>{LOADING_LABEL[loading]} · needs: {equipmentSummary(existing?.equipment ?? tpl?.equipment)}</Body>
         ) : (
-          <>
-            <Field label="Weight (lb)" value={setLoad} onChangeText={setSetLoad} keyboardType="number-pad" placeholder="e.g. 275" />
-            <Field label="Reps, to failure or close to it" value={setReps} onChangeText={setSetReps} keyboardType="number-pad" placeholder="e.g. 5" />
-            {estimated ? <Body>Estimated 1-rep max: {estimated} lb</Body> : null}
-          </>
+          <ChipRow>
+            {CUSTOM_LOADINGS.map((l) => <Chip key={l} label={LOADING_LABEL[l]} selected={loading === l} onPress={() => setLoading(l)} />)}
+          </ChipRow>
         )}
       </Card>
+
+      {bodyweight ? (
+        <Card>
+          <Heading>Added weight</Heading>
+          <Body muted>
+            Bodyweight exercises progress by reps first. When you reach the top of the rep range, the app adds weight (a dumbbell or dip belt) and tracks it from there.
+          </Body>
+          <Field label="Starting added weight (lb, 0 = bodyweight only)" value={startText} onChangeText={setStartText} keyboardType="number-pad" />
+        </Card>
+      ) : (
+        <Card>
+          <Heading>Your max{perHand}</Heading>
+          <ChipRow>
+            <Chip label="I know my 1-rep max" selected={mode === 'max'} onPress={() => setMode('max')} />
+            <Chip label="Estimate from a set" selected={mode === 'set'} onPress={() => setMode('set')} />
+            <Chip label="Not sure" selected={mode === 'unknown'} onPress={() => setMode('unknown')} />
+          </ChipRow>
+          {mode === 'max' ? (
+            <Field label={`1-rep max${perHand} (lb)`} value={maxText} onChangeText={setMaxText} keyboardType="number-pad" placeholder="e.g. 315" />
+          ) : mode === 'set' ? (
+            <>
+              <Field label={`Weight${perHand} (lb)`} value={setLoad} onChangeText={setSetLoad} keyboardType="number-pad" placeholder="e.g. 275" />
+              <Field label="Reps, to failure or close to it" value={setReps} onChangeText={setSetReps} keyboardType="number-pad" placeholder="e.g. 5" />
+              {estimated ? <Body>Estimated 1-rep max: {estimated} lb</Body> : null}
+            </>
+          ) : (
+            <Body muted>
+              No problem. In your first workout you pick a weight you can lift for the target reps with the target reps in reserve, and the app works out your max from that set.
+            </Body>
+          )}
+        </Card>
+      )}
 
       <Card>
         <Heading>Body region</Heading>

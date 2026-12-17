@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { GOALS } from '../../engine/goals';
 import type { Muscle } from '../../engine/types';
+import { isBodyweight } from '../../engine/locations';
+import { formatLoad } from '../../ui/labels';
 import { estimatedMaxHistory, personalRecords, setsLast7Days } from '../../store/stats';
 import { useActiveProgram, useStore } from '../../store/StoreProvider';
 import { EstimatedMaxChart, PointsTable, SetsPerMuscleChart } from '../../ui/charts';
@@ -15,7 +17,7 @@ export default function ProgressScreen() {
   const { data } = useStore();
   const c = useColors();
   const program = useActiveProgram();
-  const records = personalRecords(data.sessions);
+  const records = personalRecords(data.sessions, new Set(data.lifts.filter(isBodyweight).map((l) => l.id)));
   const charted = records.filter((r) => estimatedMaxHistory(data.sessions, r.liftId).points.length > 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
@@ -79,7 +81,7 @@ export default function ProgressScreen() {
           <View key={r.liftId} style={{ gap: 2, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.border }}>
             <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{r.liftName}</Text>
             {r.heaviest ? (
-              <Body>Heaviest set: {r.heaviest.load} lb × {r.heaviest.reps} <Text style={{ color: c.textMuted }}>({shortDate(r.heaviest.date)})</Text></Body>
+              <Body>Heaviest set: {formatLoad(r.heaviest.load, data.lifts.find((l) => l.id === r.liftId))} × {r.heaviest.reps} <Text style={{ color: c.textMuted }}>({shortDate(r.heaviest.date)})</Text></Body>
             ) : null}
             {r.bestEstimate ? (
               <Body>
