@@ -34,7 +34,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --import tsx --test src/engine/engine.test.ts src/store/reducer.test.ts src/store/workout.test.ts",
+    "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "simulate": "tsx scripts/simulate.ts",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"

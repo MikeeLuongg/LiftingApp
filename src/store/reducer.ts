@@ -37,7 +37,8 @@ export type Action =
   | { type: 'finishWorkout'; program: Program; session: SessionRecord }
   | { type: 'skipDay'; programId: string }
   | { type: 'startDeload'; programId: string }
-  | { type: 'dismissDeload'; programId: string };
+  | { type: 'dismissDeload'; programId: string }
+  | { type: 'deleteSession'; sessionId: string };
 
 /** Programs that use a lift. A lift in use can't be deleted. */
 export function programsUsingLift(data: AppData, liftId: string): Program[] {
@@ -127,6 +128,10 @@ export function reducer(state: AppData, action: Action): AppData {
 
     case 'dismissDeload':
       return mapProgram(state, action.programId, dismissDeload);
+
+    case 'deleteSession':
+      // Removes the workout from history. Weight changes it already made to the program stay.
+      return { ...state, sessions: state.sessions.filter((s) => s.id !== action.sessionId) };
   }
 }
 

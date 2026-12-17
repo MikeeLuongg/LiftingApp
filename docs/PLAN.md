@@ -18,7 +18,7 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
   - If any set fell below the rep minimum, or sets were 2 or more reps harder than the RIR target, the weight drops about 5% (at least 5 lb) and reps reset.
   - If average reps reached within 1 of the top of the range and the sets weren't harder than the RIR target, the weight goes up 5 lb (upper body) or 10 lb (lower body), capped at 10% of the load, and reps reset.
   - Otherwise the weight stays the same and the target is +1 rep over your lowest set.
-- **Estimated max:** load x (1 + (reps + RIR) / 30), with reps + RIR capped at 15. Each session moves the estimate at most 5%, then smooths it 50%.
+- **Estimated max:** load x (1 + (reps + RIR) / 30), with reps + RIR capped at 15. Each session moves the estimate at most 5%, then smooths it 50%. It only goes down after a session that went worse than planned. A set that went as planned only shows you're at least that strong.
 - **Fatigue:** two sessions in a row where at least half the set groups dropped trigger a suggested deload. You can accept or dismiss it.
 - **Volume check:** direct sets count 1 and indirect sets count 0.5. For the growth goals, the app flags any muscle outside 10-20 sets a week.
 

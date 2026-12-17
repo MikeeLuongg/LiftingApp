@@ -95,3 +95,14 @@ test('deleting a program discards its workout in progress', () => {
   s = reducer(s, { type: 'deleteProgram', programId: s.programs[0].id });
   assert.equal(s.activeWorkout, null);
 });
+
+test('deleting a session removes it from history only', () => {
+  let s = setup();
+  s = reducer(s, { type: 'updateSet', groupIndex: 0, setIndex: 0, patch: { reps: 6, done: true } });
+  const r = completeWorkout(s.programs, s.lifts, s.activeWorkout!, 'sess1', '2026-12-17T11:00:00Z')!;
+  s = reducer(s, { type: 'finishWorkout', ...r });
+  const programBefore = s.programs[0];
+  s = reducer(s, { type: 'deleteSession', sessionId: 'sess1' });
+  assert.equal(s.sessions.length, 0);
+  assert.equal(s.programs[0], programBefore);
+});

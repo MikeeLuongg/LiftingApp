@@ -104,6 +104,26 @@ const out = process.argv[2];
     await btn('Done').click();
     await page.getByText('Day 2', { exact: true }).waitFor();
   });
+
+  // ---- Phase 4/5: history, progress, backup ----
+  await step('history lists the workout', async () => {
+    await page.goto('http://localhost:8081/history');
+    await page.getByText('▲ 1 up', { exact: false }).waitFor();
+    await page.getByText('Day 1', { exact: false }).first().click();
+    await page.getByText('Weight up: next time 265 lb × 3', { exact: false }).waitFor();
+  });
+  await step('progress shows the chart and records', async () => {
+    await page.goto('http://localhost:8081/progress');
+    await page.getByLabel(/Estimated max for Back Squat/).waitFor();
+    await page.getByText('Heaviest set: 255 lb × 6', { exact: false }).waitFor();
+  });
+  await step('backup rejects text that is not a backup', async () => {
+    await page.goto('http://localhost:8081/backup');
+    await page.getByPlaceholder('{"version":1,...').fill('hello');
+    await btn('Restore from backup').click(); // dialog: Not a LiftLog backup
+    await page.getByText('Share backup', { exact: true }).waitFor();
+  });
+  await page.goto('http://localhost:8081/');
   console.log('TODAY TEXT:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 700));
   console.log('ERRORS:', errors.length ? errors.slice(0, 5).join('\n') : 'none');
   await browser.close();

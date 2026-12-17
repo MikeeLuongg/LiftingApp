@@ -6,14 +6,16 @@ A personal iPhone workout app (Expo / React Native, TypeScript) that builds a pr
 - **Progression:** double progression with reps-in-reserve (RIR) targets, planned deloads, and fatigue detection
 - **Rest timer, history and progress charts.** All data stays on your phone.
 
+**To run it on your iPhone, follow [`docs/IPHONE_SETUP.md`](docs/IPHONE_SETUP.md).**
+
 The training rules and the research behind them are in [`docs/PLAN.md`](docs/PLAN.md). An 8-week simulation with real maxes is in [`docs/simulation.md`](docs/simulation.md).
 
 ## Status
 - [x] Phase 1: program engine and tests
 - [x] Phase 2: storage, Maxes screen, Program wizard
 - [x] Phase 3: Today screen, logging, rest timer
-- [ ] Phase 4: History and Progress charts
-- [ ] Phase 5: polish, backup, running on iPhone
+- [x] Phase 4: History and Progress charts
+- [x] Phase 5: polish, backup, running on iPhone
 
 ## Commands
 ```bash

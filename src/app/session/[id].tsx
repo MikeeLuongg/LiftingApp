@@ -3,7 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 import type { Outcome } from '../../engine/types';
 import { useStore } from '../../store/StoreProvider';
-import { Body, Button, Card, EmptyState, Heading, Notice, Row, Screen, Title } from '../../ui/components';
+import { Body, Button, Card, confirm, EmptyState, Heading, Notice, Row, Screen, Title } from '../../ui/components';
 import { formatSets } from '../../ui/labels';
 import { space, useColors } from '../../ui/theme';
 
@@ -83,6 +83,16 @@ export default function SessionSummary() {
       ) : null}
 
       <Button label="Done" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Button
+        label="Delete workout"
+        kind="secondary"
+        onPress={() => confirm(
+          'Delete workout?',
+          'This removes it from your history and charts. Weight changes it already made to your program stay.',
+          'Delete',
+          () => { dispatch({ type: 'deleteSession', sessionId: session.id }); router.back(); },
+        )}
+      />
     </Screen>
   );
 }

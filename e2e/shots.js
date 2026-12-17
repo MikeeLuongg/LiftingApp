@@ -1,0 +1,30 @@
+const { chromium, devices } = require('playwright');
+const fs = require('fs');
+const [seed, out] = process.argv.slice(2);
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('http://localhost:8081/');
+  await page.evaluate((d) => localStorage.setItem('liftlog:data:v1', d), fs.readFileSync(seed, 'utf8'));
+  await page.goto('http://localhost:8081/progress');
+  await page.getByText('Estimated max', { exact: true }).waitFor();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${out}/6-progress.png` });
+  // press on the chart to see the tooltip
+  const box = await page.getByLabel(/Estimated max for/).boundingBox();
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${out}/7-progress-press.png`, clip: { x: 0, y: box.y - 10, width: 390, height: box.height + 20 } });
+  await page.mouse.up();
+  console.log('PROGRESS:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 700));
+  await page.goto('http://localhost:8081/history');
+  await page.getByText('Back up or restore your data').waitFor();
+  await page.screenshot({ path: `${out}/8-history.png` });
+  console.log('HISTORY:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 300));
+  console.log('ERRORS:', errors.length ? errors.join('\n') : 'none');
+  await b.close();
+})();
