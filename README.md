@@ -1,1 +1,24 @@
 # LiftingApp
+
+A personal iPhone workout app (Expo / React Native, TypeScript) that builds a program from your maxes and adjusts the weights each week from what you log.
+
+- **Goals, chosen per program:** Strength, Muscle growth, or Strength + size
+- **Progression:** double progression with reps-in-reserve (RIR) targets, planned deloads, and fatigue detection
+- **Rest timer, history and progress charts.** All data stays on your phone.
+
+The training rules and the research behind them are in [`docs/PLAN.md`](docs/PLAN.md). An 8-week simulation with real maxes is in [`docs/simulation.md`](docs/simulation.md).
+
+## Status
+- [x] Phase 1: program engine and tests
+- [ ] Phase 2: storage, Maxes screen, Program wizard
+- [ ] Phase 3: Today screen, logging, rest timer
+- [ ] Phase 4: History and Progress charts
+- [ ] Phase 5: polish, backup, running on iPhone
+
+## Commands
+```bash
+npm install
+npm test          # engine unit tests
+npm run simulate  # regenerate docs/simulation.md
+npm run typecheck
+```

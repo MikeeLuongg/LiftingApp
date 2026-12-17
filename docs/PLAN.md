@@ -1,0 +1,38 @@
+# LiftLog: training rules and the research behind them
+
+This file records the rules the program engine (`src/engine/`) follows, and why.
+
+## Goals (chosen per program)
+| Goal | Main lifts | Accessories | Rest |
+|---|---|---|---|
+| Strength | 4 x 3-6, RIR 3 -> 1, main lifts suggested 2x/week | 3 x 8-12, RIR 2 -> 1 | 3:00 / 1:30 |
+| Muscle growth | 3 x 6-12, RIR 2 -> 1 | 3 x 10-20, RIR 1 -> 0 | 2:00 / 1:30 |
+| Strength + size | Top set 1 x 3-6 @ RIR 2 -> 1, then 3 x 6-10 @ RIR 3 -> 2 | 3 x 10-20, RIR 1 -> 0 | 3:00 / 1:30 |
+
+The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choice for barbell compounds.
+
+## Rules
+- **Starting weight:** 1RM / (1 + (reps + RIR) / 30), rounded to 5 lb, starting at the bottom of the rep range. Week 1 uses one extra rep in reserve in case your maxes are out of date.
+- **Block structure:** 5 training weeks, with the target RIR stepping toward failure, then a deload week (half the sets, RIR 4). Weights carry over into the next block.
+- **After each session (double progression):**
+  - If any set fell below the rep minimum, or sets were 2 or more reps harder than the RIR target, the weight drops about 5% (at least 5 lb) and reps reset.
+  - If average reps reached within 1 of the top of the range and the sets weren't harder than the RIR target, the weight goes up 5 lb (upper body) or 10 lb (lower body), capped at 10% of the load, and reps reset.
+  - Otherwise the weight stays the same and the target is +1 rep over your lowest set.
+- **Estimated max:** load x (1 + (reps + RIR) / 30), with reps + RIR capped at 15. Each session moves the estimate at most 5%, then smooths it 50%.
+- **Fatigue:** two sessions in a row where at least half the set groups dropped trigger a suggested deload. You can accept or dismiss it.
+- **Volume check:** direct sets count 1 and indirect sets count 0.5. For the growth goals, the app flags any muscle outside 10-20 sets a week.
+
+## Sources
+- Plotkin et al. 2022, load vs. rep progression: https://pubmed.ncbi.nlm.nih.gov/36199287/
+- Robinson et al. 2024, proximity to failure: https://sportrxiv.org/index.php/server/preprint/download/295/699/654
+- Zourdos et al. 2016, RIR-based RPE scale: https://pubmed.ncbi.nlm.nih.gov/30747900/
+- Halperin et al. 2022, RIR prediction accuracy: https://pubmed.ncbi.nlm.nih.gov/34542869/
+- Schoenfeld et al. 2017, low vs. high load: https://pubmed.ncbi.nlm.nih.gov/28834797/
+- Schoenfeld, Ogborn & Krieger 2017, weekly volume: https://pubmed.ncbi.nlm.nih.gov/28755103/
+- Pelland et al. 2024 (preprint), volume and frequency: https://sportrxiv.org/index.php/server/preprint/view/460
+- Schoenfeld et al. 2016, rest intervals: https://pubmed.ncbi.nlm.nih.gov/26605807/
+- Singer et al. 2024, rest intervals: https://pubmed.ncbi.nlm.nih.gov/39205815/
+- Hickmott et al. 2022, autoregulation: https://pubmed.ncbi.nlm.nih.gov/35038063/
+- Bell et al. 2023, deloading consensus: https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/
+
+The app is a training tool, not medical advice.

@@ -1,0 +1,296 @@
+// Program engine: build a program from your maxes, plan each session, and adjust
+// future weights from what you logged (double progression + RIR autoregulation).
+import { DEFAULT_BLOCK_WEEKS, DELOAD_RIR, GOALS } from './goals';
+import { clamp, estimate1RM, loadFor, rirForWeek, round5 } from './math';
+import type {
+  Adjustment, DayPlan, Goal, Lift, LoggedGroup, Muscle, PlannedGroup, Program, Role, SetGroupState,
+} from './types';
+
+let idCounter = 0;
+export function makeId(prefix = 'id'): string {
+  idCounter += 1;
+  return `${prefix}_${Date.now().toString(36)}_${idCounter.toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export interface NewProgramInput {
+  name: string;
+  goal: Goal;
+  days: { name: string; slots: { liftId: string; role: Role }[] }[];
+  blockWeeks?: number;
+}
+
+/** Biggest single-session change to the estimated max (fraction). */
+const E1RM_MAX_CHANGE = 0.05;
+/**
+ * How much one session moves the smoothed estimate toward the measured value.
+ * 0.5 suits experienced lifters, whose RIR estimates are more reliable.
+ */
+const E1RM_SMOOTHING = 0.5;
+/** A load drop after a bad session. */
+const DECREASE_FRACTION = 0.05;
+/** Never raise a load by more than this fraction in one step. */
+const MAX_INCREASE_FRACTION = 0.1;
+
+function liftMap(lifts: Lift[]): Map<string, Lift> {
+  return new Map(lifts.map((l) => [l.id, l]));
+}
+
+/** Create a program. Week-1 loads use one extra rep in reserve in case your maxes are stale. */
+export function createProgram(input: NewProgramInput, lifts: Lift[]): Program {
+  const preset = GOALS[input.goal];
+  const byId = liftMap(lifts);
+  const blockWeeks = input.blockWeeks ?? DEFAULT_BLOCK_WEEKS;
+  const e1rm: Record<string, number> = {};
+
+  const days: DayPlan[] = input.days.map((d) => ({
+    name: d.name,
+    slots: d.slots.map((s) => {
+      const lift = byId.get(s.liftId);
+      if (!lift) throw new Error(`Unknown lift ${s.liftId}`);
+      e1rm[lift.id] = lift.oneRM;
+      const groups: SetGroupState[] = preset.groups[s.role].map((spec) => ({
+        spec: { ...spec },
+        targetReps: spec.repMin,
+        load: round5(loadFor(lift.oneRM, spec.repMin, spec.rirStart + 1)),
+      }));
+      return { id: makeId('slot'), liftId: lift.id, role: s.role, groups };
+    }),
+  }));
+
+  return {
+    id: makeId('prog'),
+    name: input.name,
+    goal: input.goal,
+    createdAt: new Date().toISOString(),
+    days,
+    blockWeeks,
+    block: 1,
+    week: 1,
+    isDeloadWeek: false,
+    nextDayIndex: 0,
+    e1rm,
+    badSessionStreak: 0,
+    deloadSuggested: false,
+  };
+}
+
+/** The sets, weights, reps, RIR and rest for a day of the program. */
+export function planSession(program: Program, dayIndex = program.nextDayIndex): PlannedGroup[] {
+  const day = program.days[dayIndex];
+  if (!day) return [];
+  const out: PlannedGroup[] = [];
+  for (const slot of day.slots) {
+    slot.groups.forEach((g, groupIndex) => {
+      const { spec } = g;
+      if (program.isDeloadWeek) {
+        const e1 = program.e1rm[slot.liftId] ?? 0;
+        out.push({
+          slotId: slot.id, liftId: slot.liftId, groupIndex, label: `${spec.label} (deload)`,
+          sets: Math.ceil(spec.sets / 2),
+          load: Math.min(g.load, round5(loadFor(e1, spec.repMin, DELOAD_RIR))),
+          reps: spec.repMin, repMin: spec.repMin, repMax: spec.repMax,
+          rir: DELOAD_RIR, restSec: spec.restSec,
+        });
+      } else {
+        out.push({
+          slotId: slot.id, liftId: slot.liftId, groupIndex, label: spec.label,
+          sets: spec.sets, load: g.load, reps: g.targetReps,
+          repMin: spec.repMin, repMax: spec.repMax,
+          rir: rirForWeek(spec.rirStart, spec.rirEnd, program.week, program.blockWeeks),
+          restSec: spec.restSec,
+        });
+      }
+    });
+  }
+  return out;
+}
+
+function increaseStep(load: number, lift: Lift): number {
+  const regionStep = lift.region === 'lower' ? 10 : 5;
+  const cap = Math.max(5, round5(load * MAX_INCREASE_FRACTION));
+  return Math.min(regionStep, cap);
+}
+
+/**
+ * Apply a finished session: adjust each set group (double progression + RIR),
+ * update estimated maxes, check for fatigue, and advance to the next day/week/block.
+ * Returns a new Program object (the input is not mutated).
+ */
+export function applySession(
+  input: Program, lifts: Lift[], logged: LoggedGroup[],
+): { program: Program; adjustments: Adjustment[] } {
+  const program: Program = structuredClone(input);
+  const byId = liftMap(lifts);
+  const day = program.days[program.nextDayIndex];
+  const adjustments: Adjustment[] = [];
+
+  if (day && !program.isDeloadWeek) {
+    const measured: Record<string, number> = {};
+
+    for (const lg of logged) {
+      const slot = day.slots.find((s) => s.id === lg.slotId);
+      const g = slot?.groups[lg.groupIndex];
+      const lift = slot ? byId.get(slot.liftId) : undefined;
+      if (!slot || !g || !lift || lg.sets.length === 0) continue;
+
+      const { spec } = g;
+      const targetRir = rirForWeek(spec.rirStart, spec.rirEnd, program.week, program.blockWeeks);
+      const base = lg.sets[0].load;
+      const avgRir = lg.sets.reduce((a, s) => a + s.rir, 0) / lg.sets.length;
+      const minReps = Math.min(...lg.sets.map((s) => s.reps));
+
+      for (const s of lg.sets) {
+        if (s.load > 0 && s.reps > 0) {
+          const e = estimate1RM(s.load, s.reps, s.rir);
+          measured[lift.id] = Math.max(measured[lift.id] ?? 0, e);
+        }
+      }
+
+      const tooHard = minReps < spec.repMin || avgRir <= targetRir - 2;
+      // Later sets always lose a rep or two to fatigue, so judge the top of the range on the
+      // average: within 1 rep of repMax, no set below repMin, and not harder than the RIR target.
+      const avgReps = lg.sets.reduce((a, s) => a + s.reps, 0) / lg.sets.length;
+      const topReached = avgReps >= spec.repMax - (lg.sets.length > 1 ? 1 : 0) && avgRir >= targetRir;
+
+      let adj: Adjustment;
+      if (tooHard) {
+        const newLoad = Math.min(round5(base * (1 - DECREASE_FRACTION)), base - 5);
+        adj = {
+          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'decrease',
+          oldLoad: base, newLoad: Math.max(newLoad, 0), newTargetReps: spec.repMin,
+          reason: minReps < spec.repMin
+            ? `You got ${minReps} reps, below the ${spec.repMin}-rep minimum, so the weight drops about 5%.`
+            : `Sets were about ${Math.round(targetRir - avgRir)} reps harder than the RIR ${targetRir} target, so the weight drops about 5%.`,
+        };
+      } else if (topReached) {
+        const step = increaseStep(base, lift);
+        adj = {
+          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'increase',
+          oldLoad: base, newLoad: base + step, newTargetReps: spec.repMin,
+          reason: `You reached the top of the ${spec.repMin}-${spec.repMax} rep range with reps to spare, so the weight goes up ${step} lb and reps reset to ${spec.repMin}.`,
+        };
+      } else {
+        const next = clamp(minReps + 1, spec.repMin, spec.repMax);
+        adj = {
+          slotId: slot.id, groupIndex: lg.groupIndex, outcome: 'hold',
+          oldLoad: base, newLoad: base, newTargetReps: next,
+          reason: `Reps were in range. Same weight next time, aiming for ${next} reps per set.`,
+        };
+      }
+      g.load = adj.newLoad;
+      g.targetReps = adj.newTargetReps;
+      adjustments.push(adj);
+    }
+
+    // Update smoothed estimated maxes, limiting how far one session can move them.
+    for (const [liftId, value] of Object.entries(measured)) {
+      const prev = program.e1rm[liftId] ?? value;
+      const bounded = clamp(value, prev * (1 - E1RM_MAX_CHANGE), prev * (1 + E1RM_MAX_CHANGE));
+      program.e1rm[liftId] = Math.round(prev + E1RM_SMOOTHING * (bounded - prev));
+    }
+
+    // Fatigue check: a session where at least half the set groups had to drop.
+    const drops = adjustments.filter((a) => a.outcome === 'decrease').length;
+    if (adjustments.length > 0 && drops / adjustments.length >= 0.5) program.badSessionStreak += 1;
+    else program.badSessionStreak = 0;
+    if (program.badSessionStreak >= 2) program.deloadSuggested = true;
+  }
+
+  advance(program);
+  return { program, adjustments };
+}
+
+function advance(program: Program): void {
+  program.nextDayIndex += 1;
+  if (program.nextDayIndex < program.days.length) return;
+  program.nextDayIndex = 0;
+
+  if (program.isDeloadWeek) {
+    startNewBlock(program);
+  } else if (program.week >= program.blockWeeks) {
+    program.isDeloadWeek = true;
+  } else {
+    program.week += 1;
+  }
+}
+
+/**
+ * New block after a deload: weights and rep targets carry over unchanged. RIR targets reset
+ * to the easier end of the block; if that makes the rep target too hard, the normal
+ * double-progression rules adjust it after the first session.
+ */
+function startNewBlock(program: Program): void {
+  program.block += 1;
+  program.week = 1;
+  program.isDeloadWeek = false;
+  program.deloadSuggested = false;
+  program.badSessionStreak = 0;
+}
+
+/** Accept a suggested deload: the current week restarts as a deload week. */
+export function startDeloadNow(input: Program): Program {
+  const program: Program = structuredClone(input);
+  program.isDeloadWeek = true;
+  program.nextDayIndex = 0;
+  program.deloadSuggested = false;
+  program.badSessionStreak = 0;
+  return program;
+}
+
+/** Dismiss a deload suggestion. */
+export function dismissDeload(input: Program): Program {
+  return { ...input, deloadSuggested: false, badSessionStreak: 0 };
+}
+
+/** Weekly sets per muscle: direct sets count 1, indirect sets count 0.5. */
+export function weeklySetsPerMuscle(program: Program, lifts: Lift[]): Partial<Record<Muscle, number>> {
+  const byId = liftMap(lifts);
+  const totals: Partial<Record<Muscle, number>> = {};
+  for (const day of program.days) {
+    for (const slot of day.slots) {
+      const lift = byId.get(slot.liftId);
+      if (!lift) continue;
+      const sets = slot.groups.reduce((a, g) => a + g.spec.sets, 0);
+      for (const m of lift.primary) totals[m] = (totals[m] ?? 0) + sets;
+      for (const m of lift.secondary) totals[m] = (totals[m] ?? 0) + sets * 0.5;
+    }
+  }
+  return totals;
+}
+
+export interface ProgramWarning {
+  kind: 'low-volume' | 'high-volume' | 'low-frequency';
+  message: string;
+}
+
+/** Evidence-based sanity checks shown in the program wizard. */
+export function checkProgram(program: Program, lifts: Lift[]): ProgramWarning[] {
+  const preset = GOALS[program.goal];
+  const warnings: ProgramWarning[] = [];
+  const byId = liftMap(lifts);
+
+  if (preset.weeklySetBand) {
+    const [lo, hi] = preset.weeklySetBand;
+    const totals = weeklySetsPerMuscle(program, lifts);
+    for (const [muscle, sets] of Object.entries(totals) as [Muscle, number][]) {
+      if (sets < lo) warnings.push({ kind: 'low-volume', message: `${muscle}: ${sets} sets/week. ${lo}-${hi} is the usual target for growth.` });
+      if (sets > hi) warnings.push({ kind: 'high-volume', message: `${muscle}: ${sets} sets/week. Above ${hi}, extra sets give smaller returns and more fatigue.` });
+    }
+  }
+
+  if (preset.mainLiftFrequency > 1) {
+    const counts = new Map<string, number>();
+    for (const day of program.days) {
+      for (const slot of day.slots) {
+        if (slot.role === 'main') counts.set(slot.liftId, (counts.get(slot.liftId) ?? 0) + 1);
+      }
+    }
+    for (const [liftId, n] of counts) {
+      if (n < preset.mainLiftFrequency) {
+        const name = byId.get(liftId)?.name ?? liftId;
+        warnings.push({ kind: 'low-frequency', message: `${name} is trained ${n}x/week. Training a lift ${preset.mainLiftFrequency}x/week helps strength gains.` });
+      }
+    }
+  }
+  return warnings;
+}
