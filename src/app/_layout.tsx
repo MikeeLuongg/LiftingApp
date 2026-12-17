@@ -2,7 +2,10 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { StoreProvider, useStore } from '../store/StoreProvider';
+import { configureNotifications } from '../ui/rest';
 import { useColors } from '../ui/theme';
+
+configureNotifications();
 
 function AppStack() {
   const { ready } = useStore();
@@ -27,6 +30,7 @@ function AppStack() {
       <Stack.Screen name="lift/[id]" options={{ title: 'Lift', presentation: 'modal' }} />
       <Stack.Screen name="program/new" options={{ title: 'New program' }} />
       <Stack.Screen name="program/[id]" options={{ title: 'Program' }} />
+      <Stack.Screen name="session/[id]" options={{ title: 'Workout summary' }} />
     </Stack>
   );
 }

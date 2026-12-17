@@ -46,7 +46,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Save right away when the app goes to the background, so a change made just before
   // leaving the app can't be lost if iOS closes it within the save delay.
   const latest = useRef(data);
-  latest.current = data;
+  useEffect(() => { latest.current = data; }, [data]);
   useEffect(() => {
     if (!ready) return;
     const sub = AppState.addEventListener('change', (s) => {

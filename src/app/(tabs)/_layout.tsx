@@ -7,7 +7,9 @@ import { useColors } from '../../ui/theme';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 function icon(name: IconName) {
-  return ({ color, size }: { color: ColorValue; size: number }) => <Ionicons name={name} size={size} color={typeof color === 'string' ? color : undefined} />;
+  return function TabBarIcon({ color, size }: { color: ColorValue; size: number }) {
+    return <Ionicons name={name} size={size} color={typeof color === 'string' ? color : undefined} />;
+  };
 }
 
 export default function TabsLayout() {

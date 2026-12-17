@@ -1,6 +1,7 @@
 // App state and every change to it. Pure functions only, so it can be unit-tested in Node.
-import { resyncWithMaxes } from '../engine/program';
+import { dismissDeload, resyncWithMaxes, skipDay, startDeloadNow } from '../engine/program';
 import type { Lift, Program } from '../engine/types';
+import { updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
 
 export const DATA_VERSION = 1;
 
@@ -9,9 +10,15 @@ export interface AppData {
   lifts: Lift[];
   programs: Program[];
   activeProgramId: string | null;
+  /** Finished workouts, oldest first. */
+  sessions: SessionRecord[];
+  /** The workout in progress, saved so it survives the app closing. */
+  activeWorkout: ActiveWorkout | null;
 }
 
-export const EMPTY_DATA: AppData = { version: DATA_VERSION, lifts: [], programs: [], activeProgramId: null };
+export const EMPTY_DATA: AppData = {
+  version: DATA_VERSION, lifts: [], programs: [], activeProgramId: null, sessions: [], activeWorkout: null,
+};
 
 export type Action =
   | { type: 'hydrate'; data: AppData }
@@ -21,11 +28,24 @@ export type Action =
   | { type: 'updateProgram'; program: Program }
   | { type: 'deleteProgram'; programId: string }
   | { type: 'setActiveProgram'; programId: string }
-  | { type: 'resyncProgram'; programId: string };
+  | { type: 'resyncProgram'; programId: string }
+  | { type: 'startWorkout'; workout: ActiveWorkout }
+  | { type: 'updateSet'; groupIndex: number; setIndex: number; patch: Partial<WorkoutSet> }
+  | { type: 'setRest'; endsAt: number; durationSec: number }
+  | { type: 'clearRest' }
+  | { type: 'discardWorkout' }
+  | { type: 'finishWorkout'; program: Program; session: SessionRecord }
+  | { type: 'skipDay'; programId: string }
+  | { type: 'startDeload'; programId: string }
+  | { type: 'dismissDeload'; programId: string };
 
 /** Programs that use a lift. A lift in use can't be deleted. */
 export function programsUsingLift(data: AppData, liftId: string): Program[] {
   return data.programs.filter((p) => p.days.some((d) => d.slots.some((s) => s.liftId === liftId)));
+}
+
+function mapProgram(state: AppData, id: string, f: (p: Program) => Program): AppData {
+  return { ...state, programs: state.programs.map((p) => (p.id === id ? f(p) : p)) };
 }
 
 export function reducer(state: AppData, action: Action): AppData {
@@ -53,14 +73,15 @@ export function reducer(state: AppData, action: Action): AppData {
       };
 
     case 'updateProgram':
-      return { ...state, programs: state.programs.map((p) => (p.id === action.program.id ? action.program : p)) };
+      return mapProgram(state, action.program.id, () => action.program);
 
     case 'deleteProgram': {
       const programs = state.programs.filter((p) => p.id !== action.programId);
       const activeProgramId = state.activeProgramId === action.programId
         ? (programs[0]?.id ?? null)
         : state.activeProgramId;
-      return { ...state, programs, activeProgramId };
+      const activeWorkout = state.activeWorkout?.programId === action.programId ? null : state.activeWorkout;
+      return { ...state, programs, activeProgramId, activeWorkout };
     }
 
     case 'setActiveProgram':
@@ -68,10 +89,44 @@ export function reducer(state: AppData, action: Action): AppData {
       return { ...state, activeProgramId: action.programId };
 
     case 'resyncProgram':
+      return mapProgram(state, action.programId, (p) => resyncWithMaxes(p, state.lifts));
+
+    case 'startWorkout':
+      if (state.activeWorkout) return state; // one workout at a time
+      return { ...state, activeWorkout: action.workout };
+
+    case 'updateSet':
+      if (!state.activeWorkout) return state;
+      return { ...state, activeWorkout: updateSet(state.activeWorkout, action.groupIndex, action.setIndex, action.patch) };
+
+    case 'setRest':
+      if (!state.activeWorkout) return state;
+      return { ...state, activeWorkout: { ...state.activeWorkout, rest: { endsAt: action.endsAt, durationSec: action.durationSec } } };
+
+    case 'clearRest':
+      if (!state.activeWorkout) return state;
+      return { ...state, activeWorkout: { ...state.activeWorkout, rest: null } };
+
+    case 'discardWorkout':
+      return { ...state, activeWorkout: null };
+
+    case 'finishWorkout':
       return {
-        ...state,
-        programs: state.programs.map((p) => (p.id === action.programId ? resyncWithMaxes(p, state.lifts) : p)),
+        ...mapProgram(state, action.program.id, () => action.program),
+        sessions: [...state.sessions, action.session],
+        activeWorkout: null,
       };
+
+    case 'skipDay':
+      if (state.activeWorkout?.programId === action.programId) return state; // finish or discard first
+      return mapProgram(state, action.programId, skipDay);
+
+    case 'startDeload':
+      if (state.activeWorkout?.programId === action.programId) return state;
+      return mapProgram(state, action.programId, startDeloadNow);
+
+    case 'dismissDeload':
+      return mapProgram(state, action.programId, dismissDeload);
   }
 }
 
@@ -90,6 +145,8 @@ export function parseStoredData(raw: string | null): AppData | null {
       lifts: d.lifts,
       programs: d.programs,
       activeProgramId: typeof d.activeProgramId === 'string' ? d.activeProgramId : null,
+      sessions: Array.isArray(d.sessions) ? d.sessions : [],
+      activeWorkout: d.activeWorkout && typeof d.activeWorkout === 'object' ? d.activeWorkout : null,
     };
   } catch {
     return null;

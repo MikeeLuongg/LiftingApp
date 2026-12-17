@@ -38,7 +38,7 @@ const out = process.argv[2];
   await step('new program: goal', async () => {
     await page.goto('http://localhost:8081/program');
     await btn('New program').click();
-    await page.getByText("What's the goal?").waitFor();
+    await page.getByText("What’s the goal?").waitFor();
     await page.getByText('Strength', { exact: true }).click();
     await btn('Next').click();
   });
@@ -64,6 +64,46 @@ const out = process.argv[2];
   });
   await page.screenshot({ path: `${out}/3-today.png` });
   await step('data persists after reload', async () => { await page.reload(); await page.getByText('Plan', { exact: true }).waitFor(); });
+
+  // ---- Phase 3: log a workout ----
+  await step('start workout', async () => { await btn('Start workout').click(); await page.getByText('0 of 8 sets done').waitFor(); });
+  for (const i of [1, 2]) {
+    await step(`squat set ${i}: 6 reps @ RIR 3, done`, async () => {
+      for (let k = 0; k < 3; k++) await page.getByRole('button', { name: `Increase Set ${i} reps` }).first().click();
+      await page.getByRole('button', { name: `Mark set ${i} done` }).first().click();
+      await page.getByText(`Set ${i} · 255 lb × 6 · RIR 3`).waitFor();
+    });
+  }
+  await page.screenshot({ path: `${out}/5-workout.png` });
+  await step('rest timer running at ~3:00', async () => {
+    const t = await page.getByText(/^[23]:\d\d$/).first().innerText();
+    console.log('     rest shows', t);
+    await page.getByRole('button', { name: 'Add 15 seconds' }).click();
+    await page.getByText(/^3:1\d$/).first().waitFor(); // +15 from ~3:00
+  });
+  await step('workout survives closing the app', async () => {
+    await page.reload();
+    await page.getByText('2 of 8 sets done').waitFor();
+    await page.getByRole('button', { name: 'Skip rest' }).click();
+  });
+  for (const i of [3, 4]) {
+    await step(`squat set ${i}: 5 reps, done`, async () => {
+      for (let k = 0; k < 2; k++) await page.getByRole('button', { name: `Increase Set ${i} reps` }).first().click();
+      await page.getByRole('button', { name: `Mark set ${i} done` }).first().click();
+    });
+  }
+  await step('bench: log 2 of 4 sets, then finish (2 skipped)', async () => {
+    await page.getByRole('button', { name: 'Mark set 1 done' }).first().click();
+    await page.getByRole('button', { name: 'Mark set 2 done' }).first().click();
+    await btn('Finish workout').click(); // confirm dialog auto-accepted
+    await page.getByText('Estimated max').waitFor();
+  });
+  console.log('SUMMARY TEXT:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 900));
+  await page.screenshot({ path: `${out}/4-summary.png` });
+  await step('back to Today: next day is Day 2', async () => {
+    await btn('Done').click();
+    await page.getByText('Day 2', { exact: true }).waitFor();
+  });
   console.log('TODAY TEXT:', (await page.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 700));
   console.log('ERRORS:', errors.length ? errors.slice(0, 5).join('\n') : 'none');
   await browser.close();

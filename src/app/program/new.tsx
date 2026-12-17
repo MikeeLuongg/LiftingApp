@@ -115,7 +115,7 @@ export default function NewProgram() {
 
       {step === 0 ? (
         <>
-          <Title>What's the goal?</Title>
+          <Title>What’s the goal?</Title>
           <Body muted>You choose a goal each time you start a program. It sets the reps, effort, rest and volume targets.</Body>
           {GOAL_ORDER.map((g) => {
             const selected = goal === g;
@@ -166,9 +166,9 @@ export default function NewProgram() {
       {step === 2 ? (
         <>
           <Title>Plan your days</Title>
-          <Body muted>Main lifts get the goal's heavier main-lift sets. Accessories get the accessory sets.</Body>
+          <Body muted>Main lifts get the goal’s heavier main-lift sets. Accessories get the accessory sets.</Body>
           {lifts.length === 0 ? (
-            <Notice>You haven't added any lifts yet. Add them on the Maxes tab first.</Notice>
+            <Notice>You haven’t added any lifts yet. Add them on the Maxes tab first.</Notice>
           ) : null}
           {days.map((d, di) => (
             <Card key={di}>

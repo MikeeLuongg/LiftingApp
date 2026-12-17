@@ -126,6 +126,8 @@ export function applySession(
 
   if (day && !program.isDeloadWeek) {
     const measured: Record<string, number> = {};
+    /** Lifts where a set group went worse than planned this session. */
+    const underperformed = new Set<string>();
 
     for (const lg of logged) {
       const slot = day.slots.find((s) => s.id === lg.slotId);
@@ -177,14 +179,18 @@ export function applySession(
           reason: `Reps were in range. Same weight next time, aiming for ${next} reps per set.`,
         };
       }
+      if (adj.outcome === 'decrease') underperformed.add(lift.id);
       g.load = adj.newLoad;
       g.targetReps = adj.newTargetReps;
       adjustments.push(adj);
     }
 
     // Update smoothed estimated maxes, limiting how far one session can move them.
+    // A session that went as planned only shows you're at least that strong, so the
+    // estimate can only go down when a set group actually went worse than planned.
     for (const [liftId, value] of Object.entries(measured)) {
       const prev = program.e1rm[liftId] ?? value;
+      if (value < prev && !underperformed.has(liftId)) continue;
       const bounded = clamp(value, prev * (1 - E1RM_MAX_CHANGE), prev * (1 + E1RM_MAX_CHANGE));
       program.e1rm[liftId] = Math.round(prev + E1RM_SMOOTHING * (bounded - prev));
     }
@@ -246,6 +252,13 @@ export function resyncWithMaxes(input: Program, lifts: Lift[]): Program {
       }
     }
   }
+  return program;
+}
+
+/** Skip the next day without logging it: no weights change, the program moves on. */
+export function skipDay(input: Program): Program {
+  const program: Program = structuredClone(input);
+  advance(program);
   return program;
 }
 

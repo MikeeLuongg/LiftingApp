@@ -219,3 +219,17 @@ test('big compounds default to main lift; RDL and curls default to accessory', a
   assert.equal(suggestedRole('Biceps Curl', false), 'accessory');
   assert.equal(suggestedRole('Biceps Curl', true), 'main');
 });
+
+test('estimated max does not drop after a session that went as planned', () => {
+  const p = simpleProgram('strength');
+  const plan = planSession(p);
+  // Bench-style easy set: planned weight and reps at the target RIR -> raw estimate below the max.
+  const { program } = applySession(p, lifts, logAll(plan, (g) => g.reps, (g) => g.rir));
+  assert.equal(program.e1rm.squat, 315);
+});
+
+test('estimated max can drop when a session goes worse than planned', () => {
+  const p = simpleProgram('strength');
+  const { program } = applySession(p, lifts, logAll(planSession(p), (g) => g.repMin - 1, () => 0));
+  assert.ok(program.e1rm.squat < 315);
+});
