@@ -35,7 +35,7 @@ export default function HistoryScreen() {
           >
             <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{date} · {s.dayName}</Text>
             <Text style={{ fontSize: 14, color: c.textMuted }}>
-              {s.programName} · {s.isDeload ? 'deload' : `week ${s.week}`} · {setsDone(s)} sets
+              {s.freestyle ? 'One-off workout' : `${s.programName} · ${s.isDeload ? 'deload' : `week ${s.week}`}`} · {setsDone(s)} sets
             </Text>
             {changes ? <Text style={{ fontSize: 14, color: c.text }}>{changes}</Text> : null}
           </Pressable>

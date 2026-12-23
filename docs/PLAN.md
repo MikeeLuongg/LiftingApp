@@ -19,7 +19,7 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
   - **Easier than planned:** the next sets go up toward the weight that would hit the target reps and RIR.
   - **Harder than planned:** they go down the same way.
   - **Normal fatigue is expected:** at the same weight, later sets have about one rep less in the tank. With 2 minutes of rest, trained lifters kept their reps for two sets, then lost 8-29% over sets 3-5 (Ratamess 2007). A later set only lowers the weight if it's harder than that. Fatigue never counts the other way: tapping Done on a later set with the planned reps doesn't raise the weight.
-  - **Limits:** one set moves the weight at most 10%, in the location's plate or dumbbell steps. If the next dumbbell is more than 10% heavier, the weight stays and you get more reps.
+  - **Limits:** one set moves the weight at most 10%, in the location's plate or dumbbell steps. With light weights, where one step is more than 10% (30 to 35 lb dumbbells), one step is taken only if it lands closer to the target than staying put.
   - **Weights you set yourself are never changed.** Deload weeks only ever get lighter, and bodyweight exercises aren't changed.
   - **Later groups follow too:** back-off sets get their weight from how the top set went.
   - Choosing loads from RPE/RIR has done as well as or slightly better than fixed percentages of a max (Helms 2018; Hickmott 2022).
@@ -66,7 +66,17 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - **Per session:** at most 11 sets for one muscle. Gains per session flatten out around there (Remmert 2025, preprint). Priority muscles are spread over more days, and can go on any day (lateral raises after legs, for example).
 - **Picking accessories:** library exercises for the muscle furthest below target, priorities first, using only what the location has. It prefers your own lifts, exercises that also help other muscles still below target, and variety in exercises and movement patterns across the week.
 - **Session length:** each session must fit your limit. The estimate is about 4 s per rep, the goal's rest after every set, 6 min of warm-ups per main lift and 1.5 min of setup per accessory. If something doesn't fit, the app says which muscles came up short.
+- **Research picks:** when several exercises fit, the builder prefers ones that studies found grow a muscle better, and the library marks them ★. The ranking uses training studies that measured growth, not EMG "activation": in Plotkin 2023, hip thrusts showed more glute EMG than squats, yet both grew the glutes about the same.
+  - Overhead triceps extensions over pushdowns (Maeo 2023).
+  - Seated leg curls over lying ones (Maeo 2021).
+  - Straight-knee calf raises over seated ones (Kinoshita 2023).
+  - Smaller preference for exercises that load a muscle while it's stretched: incline curls, cable lateral raises, Romanian deadlifts, pullovers. Training at long muscle lengths tends to build as much or more muscle (Pedrosa 2022; Wolf 2023 review).
 - **The result is a draft:** you can change every day before creating the program. The Review screen checks priorities against their targets.
+
+## One-off workouts
+- **Starting one:** from Today, start blank or copy a program day with its current weights. Add exercises from the library and add sets as you go.
+- **Weights:** each new exercise gets a suggested first set from your current estimated max for the reps and RIR you choose. Default is 3 × 8 at RIR 2, resting 2 min, or 3 min for 6 reps or fewer. With no max, you pick the weight. The next sets then adjust exactly as in program workouts.
+- **What it changes:** it's saved in History and counts toward records and weekly sets. A max you haven't set gets filled in from your best set. Programs aren't touched: their weights, schedule and estimated-max chart stay as they were.
 
 ## Sources
 - Plotkin et al. 2022, load vs. rep progression: https://pubmed.ncbi.nlm.nih.gov/36199287/
@@ -81,6 +91,12 @@ The muscle-growth main lifts stop at RIR 1 rather than 0. That is a safety choic
 - Hickmott et al. 2022, autoregulation: https://pubmed.ncbi.nlm.nih.gov/35038063/
 - Helms et al. 2018, RPE vs. percentage loading: https://pubmed.ncbi.nlm.nih.gov/29628895/
 - Ratamess et al. 2007, rest intervals and reps across sets: https://pubmed.ncbi.nlm.nih.gov/17237951/
+- Maeo et al. 2023, overhead vs. neutral-arm triceps extension: https://pubmed.ncbi.nlm.nih.gov/35819335/
+- Maeo et al. 2021, seated vs. prone leg curl (Med Sci Sports Exerc 53(4))
+- Kinoshita et al. 2023, standing vs. seated calf raise: https://pmc.ncbi.nlm.nih.gov/articles/PMC10753835/
+- Plotkin et al. 2023, hip thrust vs. squat: https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1279170/full
+- Pedrosa et al. 2022, leg extension at long muscle lengths: https://katalog.lib.cas.cz/KNAV/EdsRecord/cmedm,33977835
+- Wolf et al. 2023, range of motion and hypertrophy review: https://pubmed.ncbi.nlm.nih.gov/36662126/
 - Bell et al. 2023, deloading consensus: https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/
 - Bickel, Cross & Bamman 2011, maintenance dose: https://pubmed.ncbi.nlm.nih.gov/21131862/
 - Spiering et al. 2021, minimal dose to maintain performance: https://pubmed.ncbi.nlm.nih.gov/33629972

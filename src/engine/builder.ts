@@ -1,5 +1,6 @@
 // Auto-build a program around your main lifts and priority muscles, within a session time limit.
 // The result is a starting point: you can edit every day before creating the program.
+import { evidenceFor } from './evidence';
 import { GOALS } from './goals';
 import { LIBRARY, type LibraryExercise } from './library';
 import { hasEquipment, resolveLibraryLift } from './locations';
@@ -190,6 +191,8 @@ export function buildProgram(input: BuildInput): BuildResult {
 
   function score(e: LibraryExercise, m: Muscle): number {
     let s = owned.has(e.id) ? 2 : 0;
+    // Research picks first (see engine/evidence): a direct study counts more than a principle.
+    s += 1.5 * evidenceFor(e.id, m);
     // Prefer exercises that also help other muscles still below target.
     for (const p of e.primary) {
       if (p === m) continue;

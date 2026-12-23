@@ -7,6 +7,8 @@ A personal iPhone workout app (Expo / React Native, TypeScript) that builds a pr
 - **Adjusts as you lift:** after each set, the next sets' weight adjusts to how it went (allowing for normal fatigue), and next session blends the plan with today's sets
 - **Exercise library and locations:** 82 exercises, filtered by each location's equipment. Weights fit its plates and dumbbells, and you get swap suggestions when you train somewhere else.
 - **Auto-build:** pick your main lifts, up to 3 priority muscles and a session length. The app builds the split, gives priorities extra volume, keeps the rest at maintenance, and lets you edit everything.
+- **One-off workouts:** train outside a program. Start blank or from a program day, add exercises and sets as you go. It's saved to History and doesn't change your programs.
+- **Research picks:** the auto-build prefers exercises that studies found grow each muscle best, and the library marks them.
 - **Bodyweight exercises and unknown maxes:** bodyweight exercises progress by reps, then added weight. If you don't know a max, the first workout calibrates it.
 - **Rest timer, history and progress charts.** All data stays on your phone.
 
@@ -33,5 +35,5 @@ npm run lint
 npx expo start    # run on your iPhone with Expo Go
 ```
 
-`e2e/` holds browser click-throughs. `flow.js` adds lifts, builds a program and logs a workout. `locations.js` covers locations, swaps, calibration, bodyweight lifts and the auto-build. They need Playwright:
+`e2e/` holds browser click-throughs. `flow.js` adds lifts, builds a program and logs a workout. `locations.js` covers locations, swaps, calibration, bodyweight lifts, the auto-build and one-off workouts. They need Playwright:
 `npx expo export --platform web --output-dir /tmp/web && node e2e/serve.js /tmp/web & node e2e/flow.js /tmp && node e2e/locations.js /tmp`

@@ -107,3 +107,24 @@ test('version 2 saves: back and shoulders split into the new groups', () => {
   assert.deepEqual(by('x').secondary, ['frontDelts', 'sideDelts']);
   assert.deepEqual(by('l').primary, ['sideDelts']);
 });
+
+test('builder prefers research picks your location has', () => {
+  const pick = (priority: Muscle[], location = gym) =>
+    make({ priority, mainLifts: [], lifts: [], location }).r.days.flatMap((d) => d.slots.map((s) => s.lift.libraryId));
+  const tri = pick(['triceps']);
+  assert.ok(tri.includes('overhead-cable-extension') || tri.includes('db-overhead-extension'), tri.join(', '));
+  const ham = pick(['hamstrings']);
+  assert.ok(ham.includes('seated-leg-curl'), ham.join(', '));
+  assert.ok(ham.indexOf('seated-leg-curl') < (ham.indexOf('leg-curl') === -1 ? Infinity : ham.indexOf('leg-curl')));
+  const calves = make({ mainLifts: [], lifts: [] }).r.days.flatMap((d) => d.slots.map((s) => s.lift.libraryId));
+  assert.ok(!calves.includes('seated-calf-raise') || calves.includes('calf-raise'), 'standing calf raises come before seated');
+});
+
+test('every research pick is a real library exercise that trains that muscle', async () => {
+  const { EVIDENCE } = await import('./evidence');
+  for (const [id, list] of Object.entries(EVIDENCE)) {
+    const e = LIBRARY_BY_ID.get(id);
+    assert.ok(e, id);
+    for (const x of list) assert.ok(e.primary.includes(x.muscle), `${id} ${x.muscle}`);
+  }
+});

@@ -31,7 +31,12 @@ export default function TodayScreen() {
         <EmptyState
           title="Welcome to LiftLog"
           body="Build a program: pick a goal and choose exercises from the library. Your workouts will appear here."
-          action={<Button label="New program" onPress={() => router.push('/program/new')} />}
+          action={(
+            <View style={{ gap: 8, alignSelf: 'stretch' }}>
+              <Button label="New program" onPress={() => router.push('/program/new')} />
+              <Button label="Start a one-off workout" kind="secondary" onPress={() => router.push('/workout/new')} />
+            </View>
+          )}
         />
       </Screen>
     );
@@ -43,7 +48,12 @@ export default function TodayScreen() {
         <EmptyState
           title="No active program"
           body="Build a program from your maxes to see today's workout."
-          action={<Button label="New program" onPress={() => router.push('/program/new')} />}
+          action={(
+            <View style={{ gap: 8, alignSelf: 'stretch' }}>
+              <Button label="New program" onPress={() => router.push('/program/new')} />
+              <Button label="Start a one-off workout" kind="secondary" onPress={() => router.push('/workout/new')} />
+            </View>
+          )}
         />
       </Screen>
     );
@@ -157,6 +167,7 @@ export default function TodayScreen() {
       </Card>
       <Button label="Start workout" onPress={start} disabled={plan.length === 0} />
       <Button label="Skip this day" kind="secondary" onPress={skip} />
+      <Button label="Start a one-off workout instead" kind="secondary" onPress={() => router.push('/workout/new')} />
     </Screen>
   );
 }

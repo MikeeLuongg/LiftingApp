@@ -54,11 +54,11 @@ const out = process.argv[2];
   });
   await step('focus: pick exercises myself', async () => {
     await page.getByText('Build it around…').waitFor();
-    await btn('I’ll pick the exercises myself').click();
+    await btn('Choose exercises from the library').click();
   });
   await step('days: add lifts', async () => {
     await page.getByText('Plan your days').waitFor();
-    const add = async (day, lift) => { await btn('+ Add exercise').nth(day).click(); await btn(`Add ${lift}`).click(); };
+    const add = async (day, lift) => { await btn('+ Add exercise from library').nth(day).click(); await btn(`Add ${lift}`).click(); };
     await add(0, 'Back Squat'); await add(0, 'Bench Press');
     await add(1, 'Deadlift'); await add(1, 'Bench Press');
     await btn('Next').click();
@@ -76,7 +76,7 @@ const out = process.argv[2];
   // ---- Phase 3: log a workout ----
   await step('start workout', async () => { await btn('Start workout').click(); await page.getByText('0 of 8 sets done').waitFor(); });
   await step('squat set 1: 6 reps @ RIR 3 is easier than planned, so sets 2-4 go up', async () => {
-    for (let k = 0; k < 3; k++) await page.getByRole('button', { name: 'Increase Set 1 reps' }).first().click();
+    await page.getByLabel('Set 1 reps', { exact: true }).first().fill('6'); // typed, then Done straight away
     await page.getByRole('button', { name: 'Mark set 1 done' }).first().click();
     await page.getByText('Set 1 · 255 lb × 6 · RIR 3').waitFor();
     await page.getByText('Set 1 was about 3 reps easier than planned, so the next sets are 275 lb.', { exact: false }).waitFor();

@@ -30,6 +30,7 @@ function AppStack() {
       <Stack.Screen name="lift/[id]" options={{ title: 'Lift', presentation: 'modal' }} />
       <Stack.Screen name="location/[id]" options={{ title: 'Location', presentation: 'modal' }} />
       <Stack.Screen name="program/new" options={{ title: 'New program' }} />
+      <Stack.Screen name="workout/new" options={{ title: 'One-off workout', presentation: 'modal' }} />
       <Stack.Screen name="program/[id]" options={{ title: 'Program' }} />
       <Stack.Screen name="session/[id]" options={{ title: 'Workout summary' }} />
       <Stack.Screen name="backup" options={{ title: 'Backup' }} />

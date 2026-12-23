@@ -48,14 +48,22 @@ export interface SetAdjustment {
   offBy: number;
 }
 
-/** Move toward the ideal weight, at most 10% (rounding never pushes past that), in the location's steps. */
-function towards(ideal: number, from: number, loading: Loading, location?: Location): number {
+/**
+ * Move toward the ideal weight, at most 10% (rounding never pushes past that), in the location's steps.
+ * With light weights one step can be more than 10% (30 to 35 lb dumbbells): then one step is taken if
+ * it lands closer to the target than staying put.
+ */
+function towards(ideal: number, from: number, loading: Loading, location: Location | undefined, e1: number, target: number): number {
   const lo = from * (1 - MAX_SET_CHANGE);
   const hi = from * (1 + MAX_SET_CHANGE);
   const step = stepFor(loading, location);
   let load = fitLoad(Math.min(Math.max(ideal, lo), hi), loading, location).load;
   if (load > hi) load -= step;
   if (load < lo) load += step;
+  if (load === from) {
+    const next = fitLoad(from + Math.sign(ideal - from) * step, loading, location).load;
+    if (next > 0 && next !== from && Math.abs(effortAt(e1, next) - target) < Math.abs(effortAt(e1, from) - target)) load = next;
+  }
   return load;
 }
 
@@ -84,7 +92,7 @@ export function nextSetLoad(
     return null;
   }
   // The weight that gives the target reps and RIR when fresh; later sets then drift by normal fatigue.
-  const load = towards(e1 / (1 + target / 30), done.load, loading, location);
+  const load = towards(e1 / (1 + target / 30), done.load, loading, location, e1, target);
   return load === done.load ? null : { load, offBy: Math.round(offBy) };
 }
 
@@ -103,7 +111,7 @@ export function laterGroupLoad(
   if (effortAt(plain, currentLoad) - target > DEADBAND_REPS && !plan.deload) e1 = plain;
   else if (effortAt(fresh, currentLoad) - target < -DEADBAND_REPS) e1 = fresh;
   else return null;
-  const load = towards(e1 / (1 + target / 30), currentLoad, loading, location);
+  const load = towards(e1 / (1 + target / 30), currentLoad, loading, location, e1, target);
   return load === currentLoad ? null : load;
 }
 

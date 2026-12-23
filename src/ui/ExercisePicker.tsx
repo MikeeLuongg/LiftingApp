@@ -1,6 +1,7 @@
 // Full-screen exercise library: search, filter by muscle and by what a location has.
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { evidenceNote } from '../engine/evidence';
 import { LIBRARY } from '../engine/library';
 import { hasEquipment, resolveLibraryLift } from '../engine/locations';
 import type { Lift, Location, Muscle } from '../engine/types';
@@ -16,6 +17,8 @@ interface Item {
   equipment?: Lift['equipment'];
   pick: () => { lift: Lift; isNew: boolean };
   detail: string;
+  /** Why research favors it, if it does. */
+  research?: string;
 }
 
 export function ExercisePicker({ visible, lifts, location, onPick, onClose }: {
@@ -41,11 +44,11 @@ export function ExercisePicker({ visible, lifts, location, onPick, onClose }: {
   const owned = new Set(lifts.map((l) => l.libraryId).filter(Boolean));
   const yours: Item[] = lifts.filter(matches).map((l) => ({
     key: l.id, name: l.name, primary: l.primary, secondary: l.secondary, equipment: l.equipment,
-    pick: () => ({ lift: l, isNew: false }), detail: `Your max: ${maxLabel(l)}`,
+    pick: () => ({ lift: l, isNew: false }), detail: `Your max: ${maxLabel(l)}`, research: evidenceNote(l.libraryId),
   }));
   const library: Item[] = LIBRARY.filter((e) => !owned.has(e.id) && matches(e)).map((e) => ({
     key: e.id, name: e.name, primary: e.primary, secondary: e.secondary, equipment: e.equipment,
-    pick: () => resolveLibraryLift(lifts, e), detail: e.primary.map((m) => MUSCLE_LABEL[m]).join(', '),
+    pick: () => resolveLibraryLift(lifts, e), detail: e.primary.map((m) => MUSCLE_LABEL[m]).join(', '), research: evidenceNote(e.id),
   }));
   const here = (x: Item) => hasEquipment(x, location);
   const shownYours = yours.filter((x) => !filtering || here(x)).sort(byName);
@@ -69,6 +72,7 @@ export function ExercisePicker({ visible, lifts, location, onPick, onClose }: {
       >
         <Text style={{ fontSize: 16, fontWeight: '600', color: c.text }}>{x.name}</Text>
         <Text style={{ fontSize: 13, color: c.textMuted }}>{x.detail} · {equipmentSummary(x.equipment)}</Text>
+        {x.research ? <Text style={{ fontSize: 13, color: c.success }}>★ Research pick: {x.research}</Text> : null}
         {missing ? <Text style={{ fontSize: 13, color: c.warning }}>Not available at {location.name}</Text> : null}
       </Pressable>
     );

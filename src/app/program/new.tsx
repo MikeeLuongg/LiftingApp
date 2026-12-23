@@ -272,7 +272,7 @@ export default function NewProgram() {
                   </ChipRow>
                 </View>
               ))}
-              <Button label="+ Add exercise" kind="secondary" onPress={() => setPickerFor(di)} />
+              <Button label="+ Add exercise from library" kind="secondary" onPress={() => setPickerFor(di)} />
             </Card>
           ))}
         </>
@@ -342,8 +342,11 @@ export default function NewProgram() {
             {MUSCLES.map((m) => <Chip key={m} label={MUSCLE_LABEL[m]} selected={priority.includes(m)} onPress={() => togglePriority(m)} />)}
           </ChipRow>
         </Card>
+        <Body muted>
+          Don’t want to choose? Build my program picks every exercise for you{location ? ` from what ${location.name} has` : ''}, favoring exercises shown in studies to grow each muscle best.
+        </Body>
         <Button label="Build my program" onPress={autoBuild} />
-        <Button label="I’ll pick the exercises myself" kind="secondary" onPress={() => setStep(DAYS_STEP)} />
+        <Button label="Choose exercises from the library" kind="secondary" onPress={() => setStep(DAYS_STEP)} />
       </>
     );
   }

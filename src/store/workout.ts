@@ -29,6 +29,7 @@ export interface RestState {
 }
 
 export interface ActiveWorkout {
+  /** Empty for a one-off workout. */
   programId: string;
   dayIndex: number;
   startedAt: string;
@@ -36,6 +37,10 @@ export interface ActiveWorkout {
   rest: RestState | null;
   /** Where you're training today (weights fitted to its equipment). */
   locationId?: string;
+  /** A one-off workout outside any program: you add exercises as you go. */
+  freestyle?: boolean;
+  /** The one-off workout's name. */
+  name?: string;
 }
 
 export interface SessionGroup {
@@ -55,7 +60,8 @@ export interface SessionRecord {
   id: string;
   programId: string;
   programName: string;
-  goal: Goal;
+  /** Missing for one-off workouts. */
+  goal?: Goal;
   date: string;
   startedAt: string;
   block: number;
@@ -65,9 +71,11 @@ export interface SessionRecord {
   dayName: string;
   groups: SessionGroup[];
   adjustments: SessionAdjustment[];
-  /** Estimated max per lift before and after this session. */
+  /** Estimated max per lift before and after this session (program workouts only). */
   e1rmBefore: Record<string, number>;
   e1rmAfter: Record<string, number>;
+  /** A one-off workout: logged in history, doesn't change any program. */
+  freestyle?: boolean;
 }
 
 export interface StartOptions {

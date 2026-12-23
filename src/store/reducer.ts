@@ -3,6 +3,7 @@ import { findLibraryByName, LIBRARY_BY_ID } from '../engine/library';
 import { DEFAULT_LIMITS } from '../engine/locations';
 import { dismissDeload, resyncWithMaxes, skipDay, startDeloadNow } from '../engine/program';
 import type { Lift, Location, Muscle, Program } from '../engine/types';
+import { addExercise, addSet, currentMax, removeExercise, type ExerciseSpec } from './freestyle';
 import { completeSet, updateSet, type ActiveWorkout, type SessionRecord, type WorkoutSet } from './workout';
 
 export const DATA_VERSION = 3;
@@ -35,6 +36,10 @@ export type Action =
   | { type: 'startWorkout'; workout: ActiveWorkout }
   | { type: 'updateSet'; groupIndex: number; setIndex: number; patch: Partial<WorkoutSet> }
   | { type: 'completeSet'; groupIndex: number; setIndex: number }
+  | { type: 'addExercise'; lift: Lift; isNew: boolean; spec: ExerciseSpec }
+  | { type: 'addSet'; groupIndex: number }
+  | { type: 'removeExercise'; groupIndex: number }
+  | { type: 'finishFreestyle'; session: SessionRecord; lifts: Lift[] }
   | { type: 'setRest'; endsAt: number; durationSec: number }
   | { type: 'clearRest' }
   | { type: 'discardWorkout' }
@@ -133,6 +138,25 @@ export function reducer(state: AppData, action: Action): AppData {
         activeWorkout: completeSet(state.activeWorkout, action.groupIndex, action.setIndex, state.lifts,
           locationById(state, state.activeWorkout.locationId)),
       };
+
+    case 'addExercise': {
+      const w = state.activeWorkout;
+      if (!w?.freestyle) return state; // program workouts follow the program
+      const lifts = action.isNew && !state.lifts.some((l) => l.id === action.lift.id) ? [...state.lifts, action.lift] : state.lifts;
+      const max = currentMax(action.lift, state.programs, state.activeProgramId);
+      return { ...state, lifts, activeWorkout: addExercise(w, action.lift, action.spec, max, locationById(state, w.locationId)) };
+    }
+
+    case 'addSet':
+      if (!state.activeWorkout?.freestyle) return state;
+      return { ...state, activeWorkout: addSet(state.activeWorkout, action.groupIndex) };
+
+    case 'removeExercise':
+      if (!state.activeWorkout?.freestyle) return state;
+      return { ...state, activeWorkout: removeExercise(state.activeWorkout, action.groupIndex) };
+
+    case 'finishFreestyle':
+      return { ...state, lifts: action.lifts, sessions: [...state.sessions, action.session], activeWorkout: null };
 
     case 'setRest':
       if (!state.activeWorkout) return state;

@@ -31,7 +31,10 @@ export default function SessionSummary() {
     <Screen>
       <Stack.Screen options={{ title: 'Workout summary' }} />
       <Title>{session.dayName}</Title>
-      <Body muted>{date} · {session.programName} · {session.isDeload ? 'deload week' : `block ${session.block}, week ${session.week}`}</Body>
+      <Body muted>{date} · {session.freestyle ? 'One-off workout' : `${session.programName} · ${session.isDeload ? 'deload week' : `block ${session.block}, week ${session.week}`}`}</Body>
+      {session.freestyle ? (
+        <Notice kind="info">One-off workouts are saved in your history and records. They don’t change your programs.</Notice>
+      ) : null}
 
       {program?.deloadSuggested ? (
         <Card>

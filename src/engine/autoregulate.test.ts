@@ -48,8 +48,10 @@ test('deload weeks only get lighter; bodyweight lifts are left alone; dumbbells 
   assert.ok((nextSetLoad(deload, set(225, 6, 1), 0, 'barbell')?.load ?? 999) < 225);
   assert.equal(nextSetLoad(plan, set(0, 15, 4), 0, 'bodyweight'), null);
   const home: Location = { id: 'h', name: 'Home', equipment: ['dumbbells'], limits: { ...DEFAULT_LIMITS, dumbbellStep: 10, dumbbellMax: 50 } };
-  // The next dumbbell (50 lb) is a 25% jump, more than one set may move it: keep 40 and do more reps.
-  assert.equal(nextSetLoad({ ...plan, load: 40 }, set(40, 14, 4), 0, 'dumbbell', home), null);
+  // The next dumbbell (50 lb) is a 25% jump, but it lands closer to 8 reps at RIR 2 than staying at 40.
+  assert.equal(nextSetLoad({ ...plan, load: 40 }, set(40, 14, 4), 0, 'dumbbell', home)?.load, 50);
+  // Just 2 reps easier: a 25% jump would overshoot, so it stays.
+  assert.equal(nextSetLoad({ ...plan, load: 40 }, set(40, 10, 2), 0, 'dumbbell', home), null);
   assert.equal(nextSetLoad({ ...plan, load: 100 }, set(100, 14, 4), 0, 'dumbbell', { ...home, limits: { ...home.limits, dumbbellMax: 150 } })?.load, 110);
 });
 

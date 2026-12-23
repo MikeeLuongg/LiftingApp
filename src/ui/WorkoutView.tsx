@@ -8,8 +8,10 @@ import type { Lift, PlannedGroup } from '../engine/types';
 import { makeId } from '../engine/program';
 import { locationById } from '../store/reducer';
 import { useStore } from '../store/StoreProvider';
+import { completeFreestyle, DEFAULT_SPEC, defaultRest, type ExerciseSpec } from '../store/freestyle';
 import { completeWorkout, countSets, type ActiveWorkout, type WorkoutSet } from '../store/workout';
-import { Body, Button, Card, confirm, Heading, notify, Screen, Title } from './components';
+import { ExercisePicker } from './ExercisePicker';
+import { Body, Button, Card, Chip, ChipRow, confirm, Heading, notify, Screen, Stepper, Title } from './components';
 import { formatLoad, formatRest, weekLabel } from './labels';
 import { RestBar, useRestControls } from './RestBar';
 import { cancelRestEnd, tap } from './rest';
@@ -36,15 +38,17 @@ function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
   value: number; onChange: (v: number) => void; step: number; min: number; max: number; suffix: string; label: string;
 }) {
   const c = useColors();
-  // While typing, show the draft; otherwise show the current value.
+  // While typing, show the draft; otherwise show the current value. Every valid keystroke is saved
+  // right away: on iPhone, tapping Done with the keyboard still open fires before the field loses
+  // focus, so saving only on blur would mark the set done with the old numbers.
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft === null) return;
-    // Weights can use half steps (2.5 lb); reps are whole numbers.
-    const n = Number.isInteger(step) ? Math.round(Number(draft)) : Math.round(Number(draft) * 100) / 100;
-    if (draft.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) onChange(n);
-    setDraft(null);
+  const parse = (t: string) => (Number.isInteger(step) ? Math.round(Number(t)) : Math.round(Number(t) * 100) / 100);
+  const valid = (t: string) => t.trim() !== '' && Number.isFinite(parse(t)) && parse(t) >= min && parse(t) <= max;
+  const type = (t: string) => {
+    setDraft(t);
+    if (valid(t) && parse(t) !== value) onChange(parse(t));
   };
+  const commit = () => setDraft(null);
   const btn = (sign: '−' | '+', next: number) => (
     <Pressable
       accessibilityRole="button"
@@ -62,7 +66,7 @@ function MiniStepper({ value, onChange, step, min, max, suffix, label }: {
         <TextInput
           accessibilityLabel={label}
           value={draft ?? String(value)}
-          onChangeText={setDraft}
+          onChangeText={type}
           onEndEditing={commit}
           onBlur={commit}
           keyboardType={Number.isInteger(step) ? 'number-pad' : 'decimal-pad'}
@@ -147,6 +151,31 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
   const nameOf = (id: string) => liftOf(id)?.name ?? 'Deleted lift';
   const location = locationById(data, workout.locationId);
   const { done, total } = countSets(workout);
+  const freestyle = !!workout.freestyle;
+  const [picking, setPicking] = useState(false);
+  const [adding, setAdding] = useState<{ lift: Lift; isNew: boolean } | null>(null);
+  const [spec, setSpec] = useState<ExerciseSpec>(DEFAULT_SPEC);
+  const [restPicked, setRestPicked] = useState(false);
+
+  function chooseExercise(lift: Lift, isNew: boolean) {
+    setPicking(false);
+    setAdding({ lift, isNew });
+    setSpec(DEFAULT_SPEC);
+    setRestPicked(false);
+  }
+
+  function confirmAdd() {
+    if (!adding) return;
+    dispatch({ type: 'addExercise', lift: adding.lift, isNew: adding.isNew, spec });
+    setAdding(null);
+  }
+
+  function removeGroup(gi: number) {
+    const g = workout.groups[gi];
+    const logged = g.sets.some((s) => s.done);
+    confirm('Remove exercise?', logged ? `Remove ${nameOf(g.plan.liftId)} and the sets you logged for it?` : `Remove ${nameOf(g.plan.liftId)}?`, 'Remove',
+      () => dispatch({ type: 'removeExercise', groupIndex: gi }));
+  }
 
   function markDone(gi: number, si: number) {
     const g = workout.groups[gi];
@@ -162,6 +191,14 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
   function finish() {
     if (done === 0) return notify('Nothing logged yet', 'Mark at least one set as done, or discard the workout.');
     const go = () => {
+      if (freestyle) {
+        const r = completeFreestyle(data.lifts, workout, makeId('sess'), new Date().toISOString());
+        if (!r) return;
+        cancelRestEnd();
+        dispatch({ type: 'finishFreestyle', ...r });
+        router.push({ pathname: '/session/[id]', params: { id: r.session.id } });
+        return;
+      }
       const result = completeWorkout(data.programs, data.lifts, workout, makeId('sess'), new Date().toISOString(), location);
       if (!result) return notify('Could not finish', 'This program changed since the workout started. Discard this workout and start again.');
       cancelRestEnd();
@@ -183,16 +220,22 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Screen>
-        <Title>{program?.days[workout.dayIndex]?.name ?? 'Workout'}</Title>
+        <Title>{freestyle ? (workout.name || 'One-off workout') : (program?.days[workout.dayIndex]?.name ?? 'Workout')}</Title>
         <Body muted>
-          {program ? `${program.name} · ${weekLabel(program)} · ` : ''}{location ? `${location.name} · ` : ''}{done} of {total} sets done
+          {freestyle ? 'One-off · ' : program ? `${program.name} · ${weekLabel(program)} · ` : ''}{location ? `${location.name} · ` : ''}{done} of {total} sets done
         </Body>
+        {freestyle && workout.groups.length === 0 ? <Body muted>Add your first exercise to get started.</Body> : null}
         {workout.groups.map((g, gi) => {
           const firstOfSlot = gi === 0 || workout.groups[gi - 1].plan.slotId !== g.plan.slotId;
           const lift = liftOf(g.plan.liftId);
           return (
             <Card key={`${g.plan.slotId}-${g.plan.groupIndex}`}>
-              {firstOfSlot ? <Heading>{nameOf(g.plan.liftId)}</Heading> : null}
+              {firstOfSlot ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+                  <View style={{ flex: 1 }}><Heading>{nameOf(g.plan.liftId)}</Heading></View>
+                  {freestyle ? <Chip label="✕" onPress={() => removeGroup(gi)} /> : null}
+                </View>
+              ) : null}
               {firstOfSlot && g.plan.swappedFrom ? <Body muted>Instead of {nameOf(g.plan.swappedFrom)} today</Body> : null}
               <Text style={{ fontSize: 14, fontWeight: '600', color: c.primary }}>
                 {g.plan.label} · {g.plan.sets} × {g.plan.reps} @ {g.plan.calibrate ? 'your pick' : formatLoad(g.plan.load, lift)} · rest {formatRest(g.plan.restSec)}
@@ -211,9 +254,34 @@ export function WorkoutView({ workout }: { workout: ActiveWorkout }) {
                   step={stepFor(liftLoading(lift), location)}
                 />
               ))}
+              {freestyle ? <Button label="+ Add set" kind="secondary" onPress={() => dispatch({ type: 'addSet', groupIndex: gi })} /> : null}
             </Card>
           );
         })}
+        {freestyle && adding ? (
+          <Card>
+            <Heading>Add {adding.lift.name}</Heading>
+            <Stepper label="Sets" value={spec.sets} min={1} max={10} onChange={(v) => setSpec({ ...spec, sets: v })} />
+            <Stepper label="Reps" value={spec.reps} min={1} max={30}
+              onChange={(v) => setSpec({ ...spec, reps: v, restSec: restPicked ? spec.restSec : defaultRest(v) })} />
+            <Body muted>Reps in reserve (how many you leave in the tank)</Body>
+            <ChipRow>
+              {RIR_CHOICES.map((r) => <Chip key={r} label={r === 4 ? '4+' : String(r)} selected={spec.rir === r} onPress={() => setSpec({ ...spec, rir: r })} />)}
+            </ChipRow>
+            <Body muted>Rest</Body>
+            <ChipRow>
+              {[60, 90, 120, 180, 240].map((sec) => (
+                <Chip key={sec} label={formatRest(sec)} selected={spec.restSec === sec} onPress={() => { setSpec({ ...spec, restSec: sec }); setRestPicked(true); }} />
+              ))}
+            </ChipRow>
+            <Button label="Add exercise" onPress={confirmAdd} />
+            <Button label="Cancel" kind="secondary" onPress={() => setAdding(null)} />
+          </Card>
+        ) : null}
+        {freestyle && !adding ? <Button label="+ Add exercise from library" kind="secondary" onPress={() => setPicking(true)} /> : null}
+        {freestyle ? (
+          <ExercisePicker visible={picking} lifts={data.lifts} location={location} onPick={chooseExercise} onClose={() => setPicking(false)} />
+        ) : null}
         <Button label="Finish workout" onPress={finish} />
         <Button label="Discard workout" kind="secondary" onPress={discard} />
       </Screen>
